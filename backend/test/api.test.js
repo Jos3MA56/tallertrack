@@ -174,6 +174,16 @@ test('la base de datos también impide reparar sin autorización (CHECK)', async
   await pool.query('SELECT 1').catch(() => {});
 });
 
+test('diagnóstico: si la falla es «Otro» hay que escribir cuál', async () => {
+  const base = { prioridad: 'Normal', diagnostico: 'Revisión de carrocería' };
+  const sin = await req('/api/ordenes/OS-002/diagnostico', { method: 'PUT', as: 'meca', body: { ...base, falla: 'Otro' } });
+  assert.equal(sin.status, 400); assert.ok(sin.data.campos.falla_otro);
+  const ok = await req('/api/ordenes/OS-002/diagnostico', { method: 'PUT', as: 'meca', body: { ...base, falla: 'Otro', falla_otro: 'Cerradura de puerta' } });
+  assert.equal(ok.data.falla, 'Otro: Cerradura de puerta');
+  const normal = await req('/api/ordenes/OS-002/diagnostico', { method: 'PUT', as: 'meca', body: { ...base, falla: 'Escape', falla_otro: 'se ignora' } });
+  assert.equal(normal.data.falla, 'Escape');
+});
+
 test('cuentas iniciales: la cuenta antigua se renombra y el nombre del taller se publica', async () => {
   const u = await pool.query("SELECT correo, nombre FROM usuarios WHERE rol = 'admin'");
   assert.deepEqual(u.rows, [{ correo: ADMIN, nombre: 'Encargado' }]);

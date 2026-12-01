@@ -16,6 +16,7 @@ export const ESTADOS = ['Recibida', 'Espera de autorización', 'En reparación',
 // Estados a los que no se puede pasar sin autorización del cliente (regla de negocio del informe).
 export const REQUIEREN_AUTORIZACION = ['En reparación', 'Esperando piezas', 'Terminada'];
 export const AUTORIZACION = { pendiente: 'Pendiente', autoriza: 'Sí, autoriza', no_autoriza: 'No autoriza' };
-export const FALLAS = ['Motor', 'Frenos', 'Suspensión', 'Sistema eléctrico', 'Transmisión', 'Otro'];
+// Tipos de falla. Si se elige «Otro», el diagnóstico exige escribir cuál y se guarda como «Otro: …».
+export const FALLAS = ['Motor', 'Frenos', 'Suspensión', 'Dirección', 'Sistema eléctrico', 'Transmisión', 'Enfriamiento', 'Escape', 'Aire acondicionado', 'Otro'];
 export const PRIORIDADES = ['Normal', 'Alta', 'Urgente'];
 export const ROLES = { admin: 'Encargado', mecanico: 'Mecánico' };

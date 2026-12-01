@@ -180,12 +180,14 @@ export function buildApi(pool) {
     const o = await getOrden(req.params.folio); const b = req.body || {};
     const falla = txt(b.falla, 40), prioridad = txt(b.prioridad, 20), diagnostico = txt(b.diagnostico, 1000), comentarios = txt(b.comentarios, 1000);
     const campos = {};
+    const otra = txt(b.falla_otro, 60);
     if (!FALLAS.includes(falla)) campos.falla = 'Elige el tipo de falla.';
+    else if (falla === 'Otro' && otra.length < 2) campos.falla_otro = 'Escribe qué falla encontraste (por ejemplo: carrocería, cerraduras, vidrios).';
     if (!PRIORIDADES.includes(prioridad)) campos.prioridad = 'Elige la prioridad.';
     if (!diagnostico) campos.diagnostico = 'Escribe el diagnóstico o los trabajos necesarios.';
     conCampos(campos);
     await pool.query('UPDATE ordenes SET falla = $1, prioridad = $2, diagnostico = $3, comentarios = $4, actualizado = now() WHERE id = $5',
-      [falla, prioridad, diagnostico, comentarios, o.id]);
+      [falla === 'Otro' ? `Otro: ${otra}` : falla, prioridad, diagnostico, comentarios, o.id]);
     await evento(req, 'guardar_diagnostico', o.folio);
     res.json(await getOrden(o.folio));
   });

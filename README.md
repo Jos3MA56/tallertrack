@@ -7,7 +7,7 @@ El proyecto está separado en **tres partes independientes**:
 
 | Carpeta | Qué contiene | Tecnología | Dónde vive publicado |
 |---|---|---|---|
-| [`database/`](database/LEEME.md) | Esquema y script para vaciar datos | PostgreSQL (scripts SQL) | Neon |
+| [`database/`](database/LEEME.md) | Esquema, script para vaciar datos y datos de ejemplo ficticios | PostgreSQL (scripts SQL) | Neon |
 | [`backend/`](backend/LEEME.md) | API REST, reglas de negocio, seguridad | Node.js + Express + `pg` | Render |
 | [`frontend/`](frontend/LEEME.md) | Vistas del taller, usuarios, comprobante, inicio de sesión y portal del cliente | HTML, CSS y JavaScript (sin framework) | Render (lo entrega el backend) |
 
@@ -20,12 +20,12 @@ El proyecto está separado en **tres partes independientes**:
 
 | Vista | Qué permite | Quién |
 |---|---|---|
-| Inicio | Resumen por estado, órdenes recientes, accesos rápidos, **primeros pasos** cuando no hay órdenes y registro de uso | Todos (registro de uso: encargado) |
+| Inicio | Resumen por estado, órdenes recientes, accesos rápidos y registro de uso | Todos (registro de uso: encargado) |
 | Órdenes | Buscar por folio, cliente, vehículo, placas o número de serie; filtrar por estado; aviso «No se encontró la orden» | Todos |
 | Detalle de orden | Diagnóstico, presupuesto, autorización, estado con etapas, historial, datos del cliente y **código de consulta** para el portal | Todos (generar código nuevo: encargado) |
 | Comprobante para el cliente | Comprobante imprimible con folio, código y dirección del portal; **enviar por WhatsApp** o copiar el mensaje con enlace directo | Todos |
 | Nueva orden | Registrar cliente, vehículo y motivo; el servidor genera el folio (OS-001, OS-002…) y el código de consulta. Acepta vehículos **sin placas** con número de serie (NIV) o permiso | Todos |
-| Diagnóstico | Tipo de falla, prioridad, diagnóstico y comentarios | Todos |
+| Diagnóstico | Tipo de falla (motor, frenos, suspensión, dirección, eléctrico, transmisión, enfriamiento, escape, aire acondicionado u **otro, escribiendo cuál**), prioridad, diagnóstico y comentarios | Todos |
 | Presupuesto | Concepto, total, autorización del cliente y estado | Solo encargado |
 | Refacciones | Existencias, precios, aviso de existencia baja, ajustar existencia, alta de piezas | Ajustar: todos · Alta: encargado |
 | Clientes e historial | Lista con búsqueda, vehículos y reparaciones de cada cliente | Todos |
@@ -92,7 +92,7 @@ npm start              # abre http://localhost:3000  (sirve también el frontend
   Si cambias algo en `frontend/`, basta con recargar el navegador.
 - `npm run db:init` crea las tablas y las cuentas iniciales sin iniciar el servidor.
 - `npm run db:vaciar` borra órdenes, clientes, refacciones y registro de uso (conserva las cuentas). Equivale a `database/02_vaciar_datos.sql`.
-- `npm test` ejecuta las 24 pruebas automáticas con un PostgreSQL temporal en memoria (PGlite): no necesita internet ni toca tu base de Neon.
+- `npm test` ejecuta las 25 pruebas automáticas con un PostgreSQL temporal en memoria (PGlite): no necesita internet ni toca tu base de Neon.
 
 ## 5. Publicar la aplicación en Render (gratis)
 
@@ -113,6 +113,7 @@ y agrega las variables `NODE_ENV=production`, `DATABASE_URL`, `ADMIN_PASSWORD`, 
    `encargado@tallertrack.local` y `mecanico@tallertrack.local`, **con la misma contraseña** de antes.
 3. En Neon › SQL Editor ejecuta `database/02_vaciar_datos.sql` **una sola vez** para borrar las órdenes de demostración.
    La siguiente orden será OS-001. Las cuentas no se borran.
+4. (Opcional) Ejecuta `database/03_datos_ejemplo.sql` para cargar 10 órdenes ficticias de ejemplo.
 
 ## 6. Cuentas del personal
 
@@ -133,7 +134,7 @@ La primera vez que arranca, si no hay ningún Encargado (o Mecánico), el servid
 
 ## 7. Primer uso y ruta de demostración
 
-1. Abrir `/login` y entrar como **Encargado**. Inicio muestra **Primeros pasos** porque no hay órdenes.
+1. Abrir `/login` y entrar como **Encargado**. Inicio muestra 0 órdenes.
 2. **Mi cuenta:** cambiar la contraseña inicial.
 3. **Usuarios › Agregar usuario:** dar de alta a un mecánico con contraseña temporal.
 4. **Refacciones › Agregar refacción** (opcional): se crea RF-001.
@@ -208,7 +209,7 @@ se registra en el formato de observación de cada sesión.
 | Datos personales en el experimento | Los eventos no guardan nombres, teléfonos, correos ni placas |
 
 Incluye un **aviso de privacidad** en `/privacidad` con el nombre del taller (`TALLER_NOMBRE`). Comprobación: `npm audit` sin vulnerabilidades;
-24 pruebas automáticas cubren permisos, regla de autorización (servidor y base), portal, bloqueo de cuenta, CSRF, origen,
+25 pruebas automáticas cubren permisos, regla de autorización (servidor y base), portal, bloqueo de cuenta, CSRF, origen, falla «Otro»,
 usuarios, cambio de contraseña, cuentas iniciales y vaciado de datos.
 
 ## 12. Accesibilidad
@@ -224,6 +225,7 @@ contraste AA, objetivos de 44 px, uso completo con teclado, diseño para celular
 database/            ← BASE DE DATOS
   01_esquema.sql       tablas, restricciones, índices y diccionario de datos
   02_vaciar_datos.sql  borra los datos capturados y reinicia folios (conserva cuentas)
+  03_datos_ejemplo.sql 10 órdenes ficticias de ejemplo (solo con el sistema vacío)
   LEEME.md
 backend/             ← BACKEND (API)
   src/server.js        servidor, encabezados de seguridad y entrega de frontend/

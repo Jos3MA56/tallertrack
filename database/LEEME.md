@@ -7,6 +7,8 @@ Scripts para crear la base de datos de TallerTrack en **Neon** (PostgreSQL en la
 | `01_esquema.sql` | Crea 8 tablas, 2 secuencias, restricciones, índices y comentarios (diccionario de datos) | Sí, no borra nada |
 | `02_vaciar_datos.sql` | Borra órdenes, clientes, vehículos, refacciones y registro de uso; reinicia folios (siguiente: OS-001). **Conserva las cuentas** | Sí, pero borra todo lo capturado |
 
+| `03_datos_ejemplo.sql` | Carga 10 órdenes **ficticias** (OS-001 a OS-010) en distintos estados, 9 clientes, 10 vehículos (una moto y un auto sin placas) y 8 refacciones. Al final muestra el folio y el código del portal de cada orden | Solo con el sistema vacío; si ya hay datos se detiene sin cambiar nada |
+
 La base **empieza vacía**: el taller captura sus propios datos. Los datos ficticios para las pruebas automáticas
 están en `backend/test/datos_prueba.sql` y nunca se cargan en la base publicada.
 
@@ -18,6 +20,9 @@ están en `backend/test/datos_prueba.sql` y nunca se cargan en la base publicada
 
 Para empezar de cero (por ejemplo, si la base tiene datos de una versión anterior o de pruebas), pega
 `02_vaciar_datos.sql` y presiona **Run**. La última consulta debe mostrar `0` en las cuatro columnas.
+
+Para que no se vea vacío (revisión, video o ensayo), pega después `03_datos_ejemplo.sql` y presiona **Run**.
+La tabla final muestra las 10 órdenes con su código para probar el portal.
 
 Las **cuentas del personal** las crea la aplicación al iniciar (variables `ADMIN_PASSWORD` y `MECANICO_PASSWORD`),
 porque las contraseñas se guardan cifradas y no se pueden escribir en SQL a mano. Después se administran en **Usuarios**.

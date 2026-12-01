@@ -16,7 +16,7 @@ npm start                 # http://localhost:3000
 | `npm run dev` | Igual, pero se reinicia solo al guardar cambios |
 | `npm run db:init` | Crea tablas y cuentas iniciales |
 | `npm run db:vaciar` | Borra órdenes, clientes, refacciones y registro de uso (conserva cuentas) |
-| `npm test` | 24 pruebas automáticas con un PostgreSQL temporal (PGlite) y datos ficticios de `test/datos_prueba.sql` |
+| `npm test` | 25 pruebas automáticas con un PostgreSQL temporal (PGlite) y datos ficticios de `test/datos_prueba.sql` |
 
 ## Variables de entorno (`.env`)
 
