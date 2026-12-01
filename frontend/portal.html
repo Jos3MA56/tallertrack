@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consulta tu vehículo · TallerTrack</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231858b8' d='M22 19l-6.6-6.6a6 6 0 0 0-7.8-7.8l3.9 3.9-2.8 2.8-3.9-3.9a6 6 0 0 0 7.8 7.8L19.2 22z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/portal.js"></script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido principal</a>
+  <div class="solo">
+    <div class="portal-wrap">
+      <header class="portal-top">
+        <p class="brand"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M22 19l-6.6-6.6a6 6 0 0 0-7.8-7.8l3.9 3.9-2.8 2.8-3.9-3.9a6 6 0 0 0 7.8 7.8L19.2 22z"/></svg>
+          <span>TallerTrack<small>Portal del cliente</small></span></p>
+        <a href="/login">Acceso del taller</a>
+      </header>
+      <main class="card" id="contenido" tabindex="-1">
+        <h1>Consulta el estado de tu vehículo</h1>
+        <p class="lead mb">Escribe el folio y el código de consulta que aparecen en el comprobante que te dio el taller.</p>
+        <form id="f" novalidate>
+          <div class="form-grid">
+            <div class="field"><label for="folio">Folio de la orden <span class="req">(obligatorio)</span></label>
+              <span class="hint" id="folio-hint">Ejemplo: OS-001</span>
+              <input id="folio" name="folio" aria-required="true" aria-describedby="folio-hint" autocomplete="off" autocapitalize="characters" maxlength="12"></div>
+            <div class="field"><label for="codigo">Código de consulta <span class="req">(obligatorio)</span></label>
+              <span class="hint" id="codigo-hint">8 letras y números, ejemplo: K7M2-QP4X</span>
+              <input id="codigo" name="codigo" aria-required="true" aria-describedby="codigo-hint" autocomplete="off" autocapitalize="characters" maxlength="9" spellcheck="false"></div>
+          </div>
+          <div class="btn-row"><button class="btn" type="submit">Consultar</button></div>
+        </form>
+        <div id="res" aria-live="polite"></div>
+        <p class="mt demo-tag">Datos de demostración. Prueba con folio OS-001 y código K7M2-QP4X.</p>
+        <p class="mt"><a href="/privacidad">Aviso de privacidad</a></p>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

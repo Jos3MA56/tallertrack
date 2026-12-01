@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión · TallerTrack</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231858b8' d='M22 19l-6.6-6.6a6 6 0 0 0-7.8-7.8l3.9 3.9-2.8 2.8-3.9-3.9a6 6 0 0 0 7.8 7.8L19.2 22z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/login.js"></script>
+</head>
+<body>
+  <main class="solo">
+    <div class="card">
+      <p class="brand"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M22 19l-6.6-6.6a6 6 0 0 0-7.8-7.8l3.9 3.9-2.8 2.8-3.9-3.9a6 6 0 0 0 7.8 7.8L19.2 22z"/></svg>
+        <span>TallerTrack<small>Sistema de gestión y seguimiento</small></span></p>
+      <h1>Iniciar sesión</h1>
+      <p class="lead mb">Acceso para el personal del taller.</p>
+      <p class="note mb" id="aviso" hidden></p>
+      <form id="f" novalidate>
+        <div class="stack">
+          <div class="field"><label for="correo">Correo</label><input id="correo" name="correo" type="email" autocomplete="username" required aria-required="true"></div>
+          <div class="field"><label for="password">Contraseña</label><input id="password" name="password" type="password" autocomplete="current-password" required aria-required="true">
+            <label class="check"><input type="checkbox" id="ver"> Mostrar contraseña</label></div>
+        </div>
+        <div class="btn-row"><button class="btn" type="submit">Entrar</button></div>
+      </form>
+      <p class="mt">¿Eres cliente? <a href="/portal">Consulta el estado de tu vehículo</a></p>
+      <p class="demo-tag">Versión de demostración con datos ficticios</p>
+      <p class="mt"><a href="/privacidad">Aviso de privacidad</a></p>
+    </div>
+  </main>
+</body>
+</html>

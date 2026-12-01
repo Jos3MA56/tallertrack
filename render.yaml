@@ -1,0 +1,20 @@
+# Publicación en Render (https://render.com) con "Blueprint".
+# Un solo servicio web: el backend atiende /api y entrega los archivos de frontend/.
+# La base de datos vive en Neon (PostgreSQL). Los secretos NO van aquí: Render los pedirá (sync: false).
+services:
+  - type: web
+    name: tallertrack
+    runtime: node
+    plan: free
+    buildCommand: npm install --prefix backend --omit=dev
+    startCommand: npm start --prefix backend
+    healthCheckPath: /api/version
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_MECANICO_PASSWORD
+        sync: false
