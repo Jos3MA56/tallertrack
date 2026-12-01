@@ -1,32 +1,38 @@
 # Base de datos de TallerTrack (PostgreSQL)
 
-Scripts para crear la base de datos del PMV en **Neon** (PostgreSQL en la nube) o en cualquier PostgreSQL 14 o superior.
+Scripts para crear la base de datos de TallerTrack en **Neon** (PostgreSQL en la nube) o en cualquier PostgreSQL 14 o superior.
 
 | Archivo | Qué hace | ¿Se puede repetir? |
 |---|---|---|
 | `01_esquema.sql` | Crea 8 tablas, 2 secuencias, restricciones, índices y comentarios (diccionario de datos) | Sí, no borra nada |
-| `02_datos_demo.sql` | Borra órdenes, clientes, vehículos y refacciones, y carga los datos ficticios OS-001 a OS-005 | Sí, siempre deja los mismos datos |
+| `02_vaciar_datos.sql` | Borra órdenes, clientes, vehículos, refacciones y registro de uso; reinicia folios (siguiente: OS-001). **Conserva las cuentas** | Sí, pero borra todo lo capturado |
+
+La base **empieza vacía**: el taller captura sus propios datos. Los datos ficticios para las pruebas automáticas
+están en `backend/test/datos_prueba.sql` y nunca se cargan en la base publicada.
 
 ## Opción A: desde la consola de Neon
 
 1. Entra a tu proyecto en [neon.com](https://neon.com) y abre **SQL Editor**.
 2. Pega el contenido de `01_esquema.sql` y presiona **Run**.
-3. Pega el contenido de `02_datos_demo.sql` y presiona **Run**.
-4. Comprueba: `SELECT folio, estado, total_centavos FROM ordenes ORDER BY folio;` debe mostrar 5 órdenes.
+3. Comprueba en **Tables** que existan las 8 tablas.
 
-Las **cuentas de prueba** (encargado y mecánico) las crea la aplicación al iniciar, con las contraseñas de las
-variables `DEMO_ADMIN_PASSWORD` y `DEMO_MECANICO_PASSWORD`, porque se guardan cifradas y no se pueden escribir en SQL a mano.
+Para empezar de cero (por ejemplo, si la base tiene datos de una versión anterior o de pruebas), pega
+`02_vaciar_datos.sql` y presiona **Run**. La última consulta debe mostrar `0` en las cuatro columnas.
+
+Las **cuentas del personal** las crea la aplicación al iniciar (variables `ADMIN_PASSWORD` y `MECANICO_PASSWORD`),
+porque las contraseñas se guardan cifradas y no se pueden escribir en SQL a mano. Después se administran en **Usuarios**.
 
 ## Opción B: con psql
 
 ```bash
 psql "postgresql://usuario:contraseña@servidor/neondb?sslmode=require" -f 01_esquema.sql
-psql "postgresql://usuario:contraseña@servidor/neondb?sslmode=require" -f 02_datos_demo.sql
+psql "postgresql://usuario:contraseña@servidor/neondb?sslmode=require" -f 02_vaciar_datos.sql   # solo para empezar de cero
 ```
 
 ## Opción C: que lo haga la aplicación
 
-Con `DATABASE_URL` configurada en `backend/.env`, `npm start` (dentro de `backend/`) ejecuta `01_esquema.sql` y, si no hay órdenes, `02_datos_demo.sql`.
+Con `DATABASE_URL` configurada en `backend/.env`, `npm start` (dentro de `backend/`) ejecuta `01_esquema.sql`
+y crea las cuentas iniciales. `npm run db:vaciar` hace lo mismo que `02_vaciar_datos.sql`.
 
 ## Modelo de datos
 
@@ -46,7 +52,7 @@ refacciones (independiente)      eventos (independiente, sin datos personales)
 | `ordenes` | Folio, motivo, estado, diagnóstico, presupuesto en centavos, autorización y código de consulta |
 | `historial_estados` | Cada cambio de estado con fecha, usuario y nota |
 | `refacciones` | Código, descripción, existencia, mínimo y precio en centavos |
-| `eventos` | Uso del sistema para el experimento (tipo, rol, folio, resultado) |
+| `eventos` | Registro de uso del sistema (tipo, rol, folio, resultado), sin datos personales |
 
 **Reglas que la propia base garantiza:** estados y prioridades válidos; una orden no puede estar en reparación,
 esperando piezas o terminada sin autorización del cliente; existencias y precios no negativos; folios, placas

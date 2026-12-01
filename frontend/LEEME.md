@@ -19,7 +19,7 @@ No lo abras con doble clic en `index.html`: sin el backend no hay datos ni inici
 | Archivo | Dirección | Qué es |
 |---|---|---|
 | `login.html` | `/login` | Inicio de sesión del personal |
-| `index.html` | `/` | Aplicación del taller (8 vistas con rutas `#/inicio`, `#/ordenes`, `#/orden/OS-001`…) |
+| `index.html` | `/` | Aplicación del taller (vistas con rutas `#/inicio`, `#/ordenes`, `#/orden/OS-001`, `#/comprobante/OS-001`, `#/usuarios`, `#/cuenta`…) |
 | `portal.html` | `/portal` | Portal público del cliente (folio + código de consulta) |
 | `privacidad.html` | `/privacidad` | Aviso de privacidad |
 | `404.html` | cualquier otra | Página no encontrada |

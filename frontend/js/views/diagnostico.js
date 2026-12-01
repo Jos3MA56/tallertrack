@@ -8,7 +8,7 @@ export async function render(el, { param }, ctx) {
     <div class="head"><div><h1>Diagnóstico</h1><p class="lead">Registra las fallas encontradas y los trabajos recomendados.</p></div></div>
     <section class="card"><div id="sel"></div><div id="det"></div></section>`;
   const folio = await selectorOrden(el.querySelector('#sel'), param, 'diagnostico');
-  if (!folio) { el.querySelector('#det').innerHTML = '<p>No hay órdenes registradas.</p>'; return; }
+  if (!folio) { el.querySelector('#det').innerHTML = '<div class="empty"><strong>Aún no hay órdenes registradas</strong>Primero registra el vehículo en «Nueva orden».<br><a class="btn small mt" href="#/nueva">Nueva orden</a></div>'; el.querySelector('#sel').hidden = true; return; }
   const o = await api('/ordenes/' + encodeURIComponent(folio));
   const det = el.querySelector('#det');
   det.innerHTML = `${resumenOrden(o)}

@@ -63,7 +63,6 @@ a.kpi:hover { border-color: var(--primary); }
 .cols-eq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; align-items: start; }
 .mt { margin-top: 14px; } .mb { margin-bottom: 10px; }
 .note { background: var(--info-bg); color: #123d6f; border-radius: 8px; padding: 12px 14px; font-size: .92rem; }
-.demo-tag { display: inline-block; background: var(--warn-bg); color: var(--warn); font-weight: 700; font-size: .78rem; padding: 2px 8px; border-radius: 999px; }
 dl.datos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 dl.datos dt { color: var(--muted); }
 dl.datos dd { margin: 0; font-weight: 600; }
@@ -220,10 +219,30 @@ fieldset[disabled] input, fieldset[disabled] select, fieldset[disabled] textarea
 .btn { white-space: nowrap; }
 .portal-wrap .card { max-width: none; }
 .card h3 { margin-top: 18px; }
-.demo-tag { border-radius: 8px; }
 
 .codigo { font-family: Consolas, "Courier New", monospace; font-size: 1.6rem; font-weight: 800; letter-spacing: .08em; margin: 4px 0 8px; color: #11304f; }
 input:disabled { background: #eef1f5; color: #5b6878; }
 .privacidad { max-width: 720px !important; }
 .privacidad h2 { margin-top: 18px; }
 .privacidad ul { padding-left: 20px; }
+
+/* v3.2 · usuarios, comprobante y primeros pasos */
+.b-ok { background: var(--ok-bg); color: var(--ok); border-color: #a9dbbd; }
+.b-off { background: #eceff3; color: #4a5565; border-color: #c9d1db; }
+.acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.pasos-inicio { margin: 8px 0 0; padding-left: 22px; }
+.pasos-inicio li { margin: 6px 0; }
+.comprobante { max-width: 640px; border: 2px dashed #9fb3c8; }
+.comprobante .enc { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--line, #d9e0e8); padding-bottom: 10px; margin-bottom: 12px; }
+.comprobante .enc h2 { margin: 0; }
+.comprobante .folio { font-size: 1.4rem; font-weight: 800; white-space: nowrap; }
+.comprobante .acceso { background: #f3f6fa; border-radius: 8px; padding: 12px 14px; margin-top: 14px; }
+.comprobante .acceso .codigo { margin: 2px 0 6px; }
+.comprobante .url { word-break: break-all; font-weight: 600; }
+.mensaje-wa { width: 100%; min-height: 150px; font: inherit; }
+@media print {
+  .no-print, .skip, .toasts { display: none !important; }
+  .app, .main, .content { display: block !important; margin: 0 !important; padding: 0 !important; }
+  .comprobante { border: 1px solid #000; box-shadow: none; max-width: none; }
+  body { background: #fff; }
+}

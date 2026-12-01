@@ -1,30 +1,59 @@
-// Datos de demostración FICTICIOS y cuentas de prueba.
+// Cuentas iniciales del personal.
+//
+// Al arrancar, si todavía no existe ningún Encargado (o ningún Mecánico), se crea uno con el correo y la
+// contraseña de las variables de entorno. Después, cada quien cambia su contraseña en "Mi cuenta" y el
+// Encargado da de alta al resto del personal en "Usuarios". Las variables ya no sobrescriben contraseñas,
+// salvo que se pida explícitamente con RESTABLECER_CONTRASENA=si (para recuperar el acceso).
 import crypto from 'node:crypto';
-import { leerSql, una } from './db.js';
+import { una } from './db.js';
 import { hashPassword } from './auth.js';
 
-// Vuelve a cargar OS-001 a OS-005 (ejecuta database/02_datos_demo.sql).
-export async function seedDemo(pool) {
-  await pool.query(leerSql('02_datos_demo.sql'));
+const env = (...nombres) => nombres.map(n => process.env[n]).find(v => v && v.trim())?.trim();
+
+export function cuentasIniciales() {
+  return [
+    { rol: 'admin', nombre: 'Encargado', correo: (env('ADMIN_EMAIL') || 'encargado@tallertrack.local').toLowerCase(),
+      anterior: 'encargado@tallertrack.demo', pass: env('ADMIN_PASSWORD', 'DEMO_ADMIN_PASSWORD'), variable: 'ADMIN_PASSWORD' },
+    { rol: 'mecanico', nombre: 'Mecánico', correo: (env('MECANICO_EMAIL') || 'mecanico@tallertrack.local').toLowerCase(),
+      anterior: 'mecanico@tallertrack.demo', pass: env('MECANICO_PASSWORD', 'DEMO_MECANICO_PASSWORD'), variable: 'MECANICO_PASSWORD' },
+  ];
 }
 
-// Crea las dos cuentas de demostración si no existen. Las contraseñas salen de variables de entorno;
-// si faltan, se generan al azar y se muestran una sola vez en la consola del servidor.
 export async function ensureUsers(pool) {
-  const cuentas = [
-    ['Encargado (demo)', 'encargado@tallertrack.demo', 'admin', process.env.DEMO_ADMIN_PASSWORD],
-    ['Mecánico (demo)', 'mecanico@tallertrack.demo', 'mecanico', process.env.DEMO_MECANICO_PASSWORD],
-  ];
-  for (const [nombre, correo, rol, envPass] of cuentas) {
-    const existe = await una(pool, 'SELECT id FROM usuarios WHERE correo = $1', [correo]);
-    let pass = envPass && envPass.length >= 8 ? envPass : null;
-    if (existe && !pass) continue;
+  const restablecer = /^(si|sí|1|true)$/i.test(process.env.RESTABLECER_CONTRASENA || '');
+  for (const c of cuentasIniciales()) {
+    let u = await una(pool, 'SELECT id, nombre FROM usuarios WHERE correo = $1', [c.correo]);
+
+    // Versiones anteriores (3.1 o menos) usaban cuentas "@tallertrack.demo": se renombran una sola vez.
+    if (!u && c.anterior !== c.correo) {
+      const viejo = await una(pool, 'SELECT id, nombre FROM usuarios WHERE correo = $1', [c.anterior]);
+      if (viejo) {
+        await pool.query('UPDATE usuarios SET correo = $1, nombre = $2 WHERE id = $3', [c.correo, viejo.nombre.replace(/\s*\(demo\)\s*/i, '').trim() || c.nombre, viejo.id]);
+        console.log(`[cuentas] ${c.anterior} ahora es ${c.correo}`);
+        u = viejo;
+      }
+    }
+
+    if (u) {
+      if (restablecer && c.pass && c.pass.length >= 8) {
+        const { hash, salt } = hashPassword(c.pass);
+        await pool.query('UPDATE usuarios SET hash = $1, salt = $2, activo = true WHERE id = $3', [hash, salt, u.id]);
+        await pool.query('DELETE FROM sesiones WHERE usuario_id = $1', [u.id]);
+        console.log(`[cuentas] Contraseña de ${c.correo} restablecida desde ${c.variable}. Quita RESTABLECER_CONTRASENA cuando entres.`);
+      }
+      continue;
+    }
+
+    // Solo se crea la cuenta inicial si todavía no hay nadie con ese rol.
+    const hay = await una(pool, 'SELECT COUNT(*)::int AS n FROM usuarios WHERE rol = $1', [c.rol]);
+    if (hay.n > 0) continue;
+    let pass = c.pass && c.pass.length >= 8 ? c.pass : null;
     if (!pass) {
       pass = crypto.randomBytes(9).toString('base64url');
-      console.log(`[cuentas] ${correo} → contraseña generada: ${pass}  (define DEMO_${rol === 'admin' ? 'ADMIN' : 'MECANICO'}_PASSWORD para fijarla)`);
+      console.log(`[cuentas] ${c.correo} → contraseña generada: ${pass}  (define ${c.variable} para elegirla)`);
     }
     const { hash, salt } = hashPassword(pass);
-    if (existe) await pool.query('UPDATE usuarios SET hash = $1, salt = $2, nombre = $3, rol = $4 WHERE id = $5', [hash, salt, nombre, rol, existe.id]);
-    else await pool.query('INSERT INTO usuarios (nombre, correo, rol, hash, salt) VALUES ($1, $2, $3, $4, $5)', [nombre, correo, rol, hash, salt]);
+    await pool.query('INSERT INTO usuarios (nombre, correo, rol, hash, salt) VALUES ($1, $2, $3, $4, $5)', [c.nombre, c.correo, c.rol, hash, salt]);
+    console.log(`[cuentas] Cuenta inicial creada: ${c.correo}`);
   }
 }

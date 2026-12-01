@@ -1,6 +1,9 @@
 // Inicio de sesión del personal del taller.
 import { api } from './api.js';
 import { mostrarErrores, limpiarErrores, enviando, valores } from './ui.js';
+import { ponerNombreTaller } from './taller.js';
+
+ponerNombreTaller();
 
 const f = document.getElementById('f');
 const aviso = document.getElementById('aviso');

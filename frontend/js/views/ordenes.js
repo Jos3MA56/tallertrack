@@ -9,7 +9,7 @@ export async function render(el, { query }, ctx) {
       <a class="btn" href="#/nueva">Nueva orden</a></div>
     <section class="card">
       <form class="search-row" role="search" aria-label="Buscar órdenes" id="f">
-        ${campo({ id: 'q', label: 'Buscar orden', type: 'search', hint: 'Escribe folio, cliente, vehículo, placas o número de serie. Ejemplo: OS-001 o ABC-1234', attrs: 'autocomplete="off"' })}
+        ${campo({ id: 'q', label: 'Buscar orden', type: 'search', hint: 'Escribe folio, cliente, vehículo, placas o número de serie. Ejemplo: OS-014 o ABC-1234', attrs: 'autocomplete="off"' })}
         ${campo({ id: 'estado', label: 'Estado', options: [['', 'Todos los estados'], ...ctx.catalogos.estados], value: estadoIni, cls: 'narrow' })}
       </form>
       <p class="status-line" id="st" role="status" aria-live="polite"></p>
@@ -25,6 +25,12 @@ export async function render(el, { query }, ctx) {
   async function cargar() {
     const params = new URLSearchParams({ q: q.value.trim(), estado: estado.value });
     const rows = await api('/ordenes?' + params);
+    if (!rows.length && !q.value.trim() && !estado.value) {
+      tb.innerHTML = `<tr><td colspan="6" class="empty"><strong>Aún no hay órdenes registradas</strong>Cuando recibas un vehículo, regístralo para darle seguimiento.<br>
+        <a class="btn small mt" href="#/nueva">Registrar la primera orden</a></td></tr>`;
+      st.textContent = 'Aún no hay órdenes registradas.';
+      return;
+    }
     if (!rows.length) {
       const texto = q.value.trim() ? `No se encontró la orden «${esc(q.value.trim())}»` : 'No hay órdenes con ese estado';
       tb.innerHTML = `<tr><td colspan="6" class="empty"><strong>${texto}</strong>Revisa que el folio o las placas estén bien escritos, o quita el filtro de estado.<br>

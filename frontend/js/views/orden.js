@@ -1,5 +1,5 @@
 // Detalle de una orden: reúne cliente, vehículo, diagnóstico, presupuesto, estado e historial.
-// Es la pantalla central del recorrido de prueba (localizar orden → presupuesto → estado).
+// Es la pantalla central del flujo del taller (localizar orden → presupuesto → estado).
 import { api } from '../api.js';
 import { esc, badge, fecha, fechaHora, dinero, campo, mostrarErrores, limpiarErrores, enviando, toast, confirmar, placasTxt } from '../ui.js';
 
@@ -69,7 +69,7 @@ export async function render(el, { param }, ctx) {
           <h2 id="cod-t">Código de consulta para el cliente</h2>
           <p class="codigo" id="codigo">${esc(o.codigo_consulta)}</p>
           <p class="lead">Entrégalo al cliente junto con el folio <b>${esc(o.folio)}</b> para que consulte el avance en el portal. No lo compartas con otras personas.</p>
-          ${esAdmin ? '<div class="btn-row"><button class="btn secondary small" id="nuevo-codigo">Generar código nuevo</button></div>' : ''}
+          <div class="btn-row"><a class="btn" href="#/comprobante/${esc(o.folio)}">Comprobante para el cliente</a>${esAdmin ? '<button class="btn secondary small" id="nuevo-codigo">Generar código nuevo</button>' : ''}</div>
         </section>
         <section class="card" aria-labelledby="his-t">
           <h2 id="his-t">Historial de estados</h2>

@@ -14,25 +14,24 @@
     <div class="portal-wrap">
       <header class="portal-top">
         <p class="brand"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M22 19l-6.6-6.6a6 6 0 0 0-7.8-7.8l3.9 3.9-2.8 2.8-3.9-3.9a6 6 0 0 0 7.8 7.8L19.2 22z"/></svg>
-          <span>TallerTrack<small>Portal del cliente</small></span></p>
+          <span>TallerTrack<small id="taller-nombre" data-sufijo=" · Portal del cliente">Portal del cliente</small></span></p>
         <a href="/login">Acceso del taller</a>
       </header>
       <main class="card" id="contenido" tabindex="-1">
         <h1>Consulta el estado de tu vehículo</h1>
-        <p class="lead mb">Escribe el folio y el código de consulta que aparecen en el comprobante que te dio el taller.</p>
+        <p class="lead mb">Escribe el folio y el código de consulta que te dio el taller (en tu comprobante o en el mensaje que te enviaron).</p>
         <form id="f" novalidate>
           <div class="form-grid">
             <div class="field"><label for="folio">Folio de la orden <span class="req">(obligatorio)</span></label>
-              <span class="hint" id="folio-hint">Ejemplo: OS-001</span>
+              <span class="hint" id="folio-hint">Empieza con OS, por ejemplo OS-014</span>
               <input id="folio" name="folio" aria-required="true" aria-describedby="folio-hint" autocomplete="off" autocapitalize="characters" maxlength="12"></div>
             <div class="field"><label for="codigo">Código de consulta <span class="req">(obligatorio)</span></label>
-              <span class="hint" id="codigo-hint">8 letras y números, ejemplo: K7M2-QP4X</span>
+              <span class="hint" id="codigo-hint">8 letras y números, por ejemplo AB12-CD34</span>
               <input id="codigo" name="codigo" aria-required="true" aria-describedby="codigo-hint" autocomplete="off" autocapitalize="characters" maxlength="9" spellcheck="false"></div>
           </div>
           <div class="btn-row"><button class="btn" type="submit">Consultar</button></div>
         </form>
         <div id="res" aria-live="polite"></div>
-        <p class="mt demo-tag">Datos de demostración. Prueba con folio OS-001 y código K7M2-QP4X.</p>
         <p class="mt"><a href="/privacidad">Aviso de privacidad</a></p>
       </main>
     </div>

@@ -1,6 +1,6 @@
 {
   "name": "tallertrack-backend",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Backend (API REST) de TallerTrack: Node.js + Express + PostgreSQL.",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "db:init": "node src/db-cli.js init",
-    "db:demo": "node src/db-cli.js demo",
+    "db:vaciar": "node src/db-cli.js vaciar",
     "test": "node --test test/api.test.js"
   },
   "dependencies": {

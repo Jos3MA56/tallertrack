@@ -4,36 +4,60 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Aviso de privacidad · TallerTrack</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231858b8' d='M22 19l-6.6-6.6a6 6 0 0 0-7.8-7.8l3.9 3.9-2.8 2.8-3.9-3.9a6 6 0 0 0 7.8 7.8L19.2 22z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/privacidad.js"></script>
 </head>
 <body>
   <main class="solo">
     <div class="card privacidad">
       <h1>Aviso de privacidad</h1>
-      <p class="demo-tag mb">Versión de demostración de un proyecto escolar</p>
-      <h2>Quién es responsable</h2>
-      <p>TallerTrack es un producto mínimo viable del proyecto Integradora (Bina 06, Universidad Tecnológica de la Huasteca Hidalguense).
-        En esta versión pública solo se usan <b>datos ficticios</b>. Si un taller lo usara con clientes reales, el taller sería el responsable
-        de los datos y debería entregar su propio aviso de privacidad.</p>
+      <p class="lead">Aviso de privacidad simplificado de <b class="taller-nombre">el taller</b>, que usa TallerTrack para registrar y dar seguimiento a los servicios de sus clientes.</p>
+
+      <h2>Quién es responsable de tus datos</h2>
+      <p><span class="taller-nombre">El taller</span> es el responsable de los datos personales que se registran en este sistema.
+        TallerTrack es la herramienta con la que el taller los captura y los guarda.</p>
+
       <h2>Qué datos se registran</h2>
       <ul>
-        <li>Del cliente: nombre, teléfono y, si lo da, correo.</li>
-        <li>Del vehículo: marca, modelo, año, placas o número de serie.</li>
-        <li>Del servicio: motivo de ingreso, diagnóstico, presupuesto, autorización y estado.</li>
+        <li>Del cliente: nombre, teléfono y, si lo das, correo electrónico.</li>
+        <li>Del vehículo: marca, modelo, año, placas o, si no tiene, número de serie (NIV) o permiso provisional.</li>
+        <li>Del servicio: motivo de ingreso, diagnóstico, presupuesto, autorización, estado e historial de reparaciones.</li>
       </ul>
+      <p>No se piden datos sensibles (salud, religión, origen, etc.) ni datos bancarios.</p>
+
       <h2>Para qué se usan</h2>
-      <p>Solo para dar seguimiento a la reparación e informar al cliente su avance. No se venden ni se comparten con terceros.</p>
+      <ul>
+        <li>Registrar la orden de servicio de tu vehículo y darle seguimiento.</li>
+        <li>Comunicarte el presupuesto, pedir tu autorización y avisarte cuando esté listo.</li>
+        <li>Mostrarte el avance en el portal del cliente.</li>
+        <li>Conservar el historial de reparaciones de tu vehículo.</li>
+      </ul>
+      <p>No se usan para publicidad y no se venden.</p>
+
+      <h2>Con quién se comparten</h2>
+      <p>No se comparten con terceros, salvo que lo pida una autoridad competente. Los datos se guardan en servicios de alojamiento en la nube
+        que solo los almacenan por cuenta del taller.</p>
+
       <h2>Cómo se protegen</h2>
       <ul>
-        <li>Solo el personal del taller con cuenta puede ver los datos; las contraseñas se guardan cifradas.</li>
-        <li>El portal pide el folio y un código de consulta al azar, y no muestra nombre ni teléfono.</li>
-        <li>Los registros de uso para el experimento no guardan nombres, teléfonos, correos ni placas.</li>
-        <li>La conexión publicada usa HTTPS.</li>
+        <li>Solo el personal del taller con cuenta puede ver los datos. Las contraseñas se guardan cifradas.</li>
+        <li>El portal pide el folio y un código de consulta al azar, y no muestra tu nombre ni tu teléfono.</li>
+        <li>El registro de uso del sistema no guarda nombres, teléfonos, correos ni placas.</li>
+        <li>La conexión usa HTTPS (cifrada).</li>
       </ul>
+
+      <h2>Cuánto tiempo se conservan</h2>
+      <p>Mientras sean necesarios para el servicio y el historial de tu vehículo, o hasta que pidas que se eliminen.</p>
+
       <h2>Tus derechos</h2>
-      <p>Puedes pedir acceder, corregir o eliminar tus datos, u oponerte a su uso. En esta demostración no se guardan datos reales;
-        si participas en la prueba de uso, puedes pedir al equipo que no utilice tus respuestas.</p>
-      <p class="mt"><a class="btn secondary" href="/portal">Volver al portal</a> <a class="btn secondary" href="/login">Acceso del taller</a></p>
+      <p>Puedes pedir acceder a tus datos, corregirlos, eliminarlos u oponerte a su uso. Para hacerlo, acude al taller o comunícate con él
+        por teléfono. El taller atenderá tu solicitud y te informará el resultado.</p>
+
+      <h2>Cambios a este aviso</h2>
+      <p>Cualquier cambio se publicará en esta misma página. Última actualización: noviembre de 2026.</p>
+
+      <p class="mt"><a class="btn secondary" href="/portal">Ir al portal del cliente</a> <a class="btn secondary" href="/login">Acceso del taller</a></p>
     </div>
   </main>
 </body>

@@ -10,7 +10,7 @@ export async function render(el, { param }, ctx) {
     <div class="head"><div><h1>Presupuesto y autorización</h1><p class="lead">Registra el costo y la respuesta del cliente.</p></div></div>
     <section class="card"><div id="sel"></div><div id="det"></div></section>`;
   const folio = await selectorOrden(el.querySelector('#sel'), param, 'presupuesto');
-  if (!folio) { el.querySelector('#det').innerHTML = '<p>No hay órdenes registradas.</p>'; return; }
+  if (!folio) { el.querySelector('#det').innerHTML = '<div class="empty"><strong>Aún no hay órdenes registradas</strong>Primero registra el vehículo en «Nueva orden».<br><a class="btn small mt" href="#/nueva">Nueva orden</a></div>'; el.querySelector('#sel').hidden = true; return; }
   const o = await api('/ordenes/' + encodeURIComponent(folio));
   const aut = Object.entries(ctx.catalogos.autorizacion);
   const det = el.querySelector('#det');
@@ -25,7 +25,7 @@ export async function render(el, { param }, ctx) {
           ${campo({ id: 'estado', label: 'Estado de la orden', options: ctx.catalogos.estados, value: o.estado })}
         </div>
       </fieldset>
-      <p class="note mt">En un taller real, el trabajo no debe comenzar sin la autorización del cliente. El sistema no permite pasar a «En reparación» si la respuesta no es «Sí, autoriza».</p>
+      <p class="note mt">El trabajo no debe comenzar sin la autorización del cliente. El sistema no permite pasar a «En reparación» si la respuesta no es «Sí, autoriza».</p>
       <div class="btn-row"><a class="btn secondary" href="#/orden/${esc(o.folio)}">Ver orden completa</a>${esAdmin ? '<button class="btn" type="submit">Guardar presupuesto</button>' : ''}</div>
     </form>`;
   const f = det.querySelector('#f');

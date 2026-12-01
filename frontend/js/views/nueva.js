@@ -6,7 +6,6 @@ export async function render(el, _p, ctx) {
   el.innerHTML = `
     <div class="head"><div><h1>Nueva orden de servicio</h1><p class="lead">Registra los datos del cliente, el vehículo y el motivo de ingreso.</p></div></div>
     <form class="card" id="f" novalidate>
-      <p class="note mb">Usa solo datos ficticios en esta versión de demostración.</p>
       <fieldset class="plain"><legend><h2>Cliente</h2></legend>
         <div class="form-grid">
           ${campo({ id: 'nombre', label: 'Nombre completo', required: true, attrs: 'autocomplete="name" maxlength="100"' })}

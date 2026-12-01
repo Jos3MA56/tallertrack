@@ -1,6 +1,10 @@
-// Portal público del cliente: muestra el avance sin datos personales (requiere folio y placas).
+// Portal público del cliente: muestra el avance sin datos personales (requiere folio y código de consulta).
+// El enlace que envía el taller trae los datos después de # (portal#f=OS-001&c=AB12CD34): esa parte nunca llega al servidor.
 import { api } from './api.js';
 import { esc, fechaHora, badge, mostrarErrores, limpiarErrores, enviando, valores } from './ui.js';
+import { ponerNombreTaller } from './taller.js';
+
+ponerNombreTaller();
 
 const ETAPAS = [['Recibida', 'Recepción'], ['Espera de autorización', 'Diagnóstico y presupuesto'], ['En reparación', 'En reparación'], ['Esperando piezas', 'Esperando piezas'], ['Terminada', 'Terminado']];
 const f = document.getElementById('f');
@@ -29,3 +33,12 @@ f.addEventListener('submit', async e => {
     }
   });
 });
+
+// Enlace directo desde el comprobante o WhatsApp: llena el formulario, consulta y limpia la dirección.
+const enlace = new URLSearchParams(location.hash.slice(1));
+if (enlace.get('f') && enlace.get('c')) {
+  f.folio.value = enlace.get('f').slice(0, 12);
+  f.codigo.value = enlace.get('c').slice(0, 9);
+  history.replaceState(null, '', location.pathname);
+  f.requestSubmit();
+}

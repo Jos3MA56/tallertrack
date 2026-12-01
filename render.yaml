@@ -14,7 +14,11 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
-      - key: DEMO_ADMIN_PASSWORD
+      # Contraseñas de las cuentas iniciales (solo se usan la primera vez que arranca, con la base vacía)
+      - key: ADMIN_PASSWORD
         sync: false
-      - key: DEMO_MECANICO_PASSWORD
+      - key: MECANICO_PASSWORD
+        sync: false
+      # Nombre del taller que se muestra en el sistema, el portal y el comprobante (opcional)
+      - key: TALLER_NOMBRE
         sync: false

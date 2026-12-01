@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { crearPool, crearEsquema, una } from './db.js';
-import { seedDemo, ensureUsers } from './seed.js';
+import { crearPool, crearEsquema } from './db.js';
+import { ensureUsers } from './seed.js';
 import { loadUser } from './auth.js';
 import { buildApi } from './api.js';
 import { PORT, IS_PROD, VERSION } from './config.js';
@@ -67,10 +67,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     await crearEsquema(pool);
     await ensureUsers(pool);
-    if ((await una(pool, 'SELECT COUNT(*)::int AS n FROM ordenes')).n === 0) {
-      await seedDemo(pool);
-      console.log('[datos] Se cargaron los datos de demostración.');
-    }
   } catch (e) {
     console.error('[bd] No se pudo preparar la base de datos:', e.message);
     console.error('     Revisa DATABASE_URL en tu archivo .env (o en las variables de entorno de Render).');

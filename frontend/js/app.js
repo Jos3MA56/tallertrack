@@ -9,6 +9,9 @@ import * as diagnostico from './views/diagnostico.js';
 import * as presupuesto from './views/presupuesto.js';
 import * as refacciones from './views/refacciones.js';
 import * as clientes from './views/clientes.js';
+import * as comprobante from './views/comprobante.js';
+import * as cuenta from './views/cuenta.js';
+import * as usuarios from './views/usuarios.js';
 
 // ruta → [módulo, título, elemento del menú que se marca]
 const RUTAS = {
@@ -20,10 +23,13 @@ const RUTAS = {
   presupuesto: [presupuesto, 'Presupuesto y autorización', 'presupuesto'],
   refacciones: [refacciones, 'Refacciones', 'refacciones'],
   clientes: [clientes, 'Clientes e historial', 'clientes'],
+  comprobante: [comprobante, 'Comprobante para el cliente', 'ordenes'],
+  cuenta: [cuenta, 'Mi cuenta', null],
+  usuarios: [usuarios, 'Usuarios del taller', 'usuarios'],
 };
 
 const main = document.getElementById('contenido');
-const ctx = { usuario: null, catalogos: null, ir: h => { location.hash = h; } };
+const ctx = { usuario: null, catalogos: null, taller: 'Taller mecánico', ir: h => { location.hash = h; } };
 let primeraCarga = true;
 
 // "#/orden/OS-001?x=1" → { nombre: 'orden', param: 'OS-001', query: URLSearchParams }
@@ -36,11 +42,13 @@ function leerRuta() {
 async function mostrar() {
   const { nombre, param, query } = leerRuta();
   const [vista, titulo, menu] = RUTAS[nombre];
+  if (nombre === 'usuarios' && ctx.usuario.rol !== 'admin') { location.replace('#/inicio'); return; }
   document.querySelectorAll('#nav a[data-route]').forEach(a => {
     a.dataset.route === menu ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   });
   cerrarMenu();
   document.title = `${titulo} · TallerTrack`;
+  const mc = document.getElementById('mi-cuenta'); nombre === 'cuenta' ? mc.setAttribute('aria-current', 'page') : mc.removeAttribute('aria-current');
   document.getElementById('crumb').innerHTML = `<strong>${esc(titulo)}</strong>Sistema de gestión y seguimiento`;
   main.innerHTML = '<p class="loading">Cargando…</p>';
   try {
@@ -74,9 +82,12 @@ document.getElementById('logout').addEventListener('click', async () => {
 // Inicio: comprobar sesión y cargar catálogos
 (async () => {
   try {
-    const [{ usuario }, catalogos, { version }] = await Promise.all([api('/auth/yo'), api('/catalogos'), api('/version')]);
+    const [{ usuario }, catalogos, { version, taller }] = await Promise.all([api('/auth/yo'), api('/catalogos'), api('/version')]);
     if (!usuario) { location.replace('/login'); return; }
-    Object.assign(ctx, { usuario, catalogos });
+    Object.assign(ctx, { usuario, catalogos, taller: taller || ctx.taller });
+    document.getElementById('taller-nombre').textContent = ctx.taller;
+    // Opciones solo para el encargado
+    if (usuario.rol === 'admin') document.querySelectorAll('[data-admin]').forEach(e => { e.hidden = false; });
     const who = document.getElementById('who');
     who.textContent = usuario.nombre;
     const rol = document.createElement('span'); rol.textContent = usuario.rolNombre; who.append(rol);

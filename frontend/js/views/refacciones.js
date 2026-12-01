@@ -38,8 +38,11 @@ export async function render(el, _p, ctx) {
 
   async function cargar() {
     const rows = await api('/refacciones?q=' + encodeURIComponent(q.value.trim()));
-    tb.innerHTML = rows.length ? rows.map(fila).join('') : `<tr><td colspan="5" class="empty"><strong>No se encontró la refacción</strong>Revisa el código o la descripción.</td></tr>`;
-    st.textContent = rows.length ? `${plural(rows.length, 'refacción', 'refacciones')}. ${rows.filter(r => r.existencia <= r.minimo).length} con existencia baja.` : 'No se encontró la refacción.';
+    const vacio = !rows.length && !q.value.trim();
+    tb.innerHTML = rows.length ? rows.map(fila).join('')
+      : vacio ? `<tr><td colspan="5" class="empty"><strong>Aún no hay refacciones registradas</strong>${esAdmin ? 'Usa «Agregar refacción» para registrar las piezas que tienes en el taller.' : 'El encargado las registra.'}</td></tr>`
+      : `<tr><td colspan="5" class="empty"><strong>No se encontró la refacción</strong>Revisa el código o la descripción.</td></tr>`;
+    st.textContent = rows.length ? `${plural(rows.length, 'refacción', 'refacciones')}. ${rows.filter(r => r.existencia <= r.minimo).length} con existencia baja.` : vacio ? 'Aún no hay refacciones registradas.' : 'No se encontró la refacción.';
   }
   q.addEventListener('input', debounce(cargar, 300));
 

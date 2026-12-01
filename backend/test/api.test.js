@@ -1,6 +1,7 @@
 // Pruebas automáticas de la API. Ejecutar con: npm test
 // Levantan un PostgreSQL temporal en memoria (PGlite): no necesitan internet ni tocan la base de Neon.
 import { test, before, after } from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
@@ -8,14 +9,20 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 const PUERTO_PG = 55000 + Math.floor(Math.random() * 1000);
 process.env.DATABASE_URL = `postgresql://postgres@127.0.0.1:${PUERTO_PG}/postgres?sslmode=disable`;
 process.env.PG_POOL_MAX = '1'; // PGlite atiende una conexión a la vez
-process.env.DEMO_ADMIN_PASSWORD = 'prueba-admin-123';
-process.env.DEMO_MECANICO_PASSWORD = 'prueba-meca-123';
+process.env.LIMITE_LOGIN_MINUTO = '100'; // las pruebas inician sesión muchas veces seguidas
+process.env.ADMIN_PASSWORD = 'prueba-admin-123';
+process.env.MECANICO_PASSWORD = 'prueba-meca-123';
+delete process.env.ADMIN_EMAIL; delete process.env.MECANICO_EMAIL; delete process.env.RESTABLECER_CONTRASENA;
+const ADMIN = 'encargado@tallertrack.local', MECA = 'mecanico@tallertrack.local';
 const pglite = await PGlite.create();
 const pgServer = new PGLiteSocketServer({ db: pglite, port: PUERTO_PG, host: '127.0.0.1' });
 await pgServer.start();
 
-const { crearPool, crearEsquema } = await import('../src/db.js');
-const { seedDemo, ensureUsers } = await import('../src/seed.js');
+const { crearPool, crearEsquema, leerSql } = await import('../src/db.js');
+const { ensureUsers } = await import('../src/seed.js');
+const { hashPassword } = await import('../src/auth.js');
+// Datos ficticios solo para las pruebas (la aplicación publicada empieza vacía).
+const cargarDatosPrueba = () => pool.query(fs.readFileSync(new URL('./datos_prueba.sql', import.meta.url), 'utf8'));
 const { createApp } = await import('../src/server.js');
 let pool;
 
@@ -36,16 +43,20 @@ async function req(path, { method = 'GET', body, as } = {}) {
 
 before(async () => {
   pool = crearPool();
-  await crearEsquema(pool); await ensureUsers(pool); await seedDemo(pool);
+  await crearEsquema(pool);
+  // Simula una base de la versión 3.1 con la cuenta antigua "@tallertrack.demo": ensureUsers debe renombrarla.
+  const { hash, salt } = hashPassword('prueba-admin-123');
+  await pool.query("INSERT INTO usuarios (nombre, correo, rol, hash, salt) VALUES ('Encargado (demo)', 'encargado@tallertrack.demo', 'admin', $1, $2)", [hash, salt]);
+  await ensureUsers(pool); await cargarDatosPrueba();
   server = createApp(pool).listen(0);
   base = `http://localhost:${server.address().port}`;
-  await req('/api/auth/login', { method: 'POST', body: { correo: 'encargado@tallertrack.demo', password: 'prueba-admin-123' }, as: 'admin' });
-  await req('/api/auth/login', { method: 'POST', body: { correo: 'mecanico@tallertrack.demo', password: 'prueba-meca-123' }, as: 'meca' });
+  await req('/api/auth/login', { method: 'POST', body: { correo: ADMIN, password: 'prueba-admin-123' }, as: 'admin' });
+  await req('/api/auth/login', { method: 'POST', body: { correo: MECA, password: 'prueba-meca-123' }, as: 'meca' });
 });
 after(async () => { server.close(); await pool.end(); await pgServer.stop(); await pglite.close(); });
 
 test('rechaza contraseña incorrecta', async () => {
-  const r = await req('/api/auth/login', { method: 'POST', body: { correo: 'encargado@tallertrack.demo', password: 'mal' } });
+  const r = await req('/api/auth/login', { method: 'POST', body: { correo: ADMIN, password: 'mal' } });
   assert.equal(r.status, 401);
 });
 
@@ -130,8 +141,8 @@ test('generar código nuevo invalida el anterior (solo encargado)', async () => 
 });
 
 test('bloqueo de cuenta tras 5 contraseñas incorrectas', async () => {
-  for (let i = 0; i < 5; i++) await req('/api/auth/login', { method: 'POST', body: { correo: 'mecanico@tallertrack.demo', password: 'incorrecta' } });
-  const r = await req('/api/auth/login', { method: 'POST', body: { correo: 'mecanico@tallertrack.demo', password: 'prueba-meca-123' } });
+  for (let i = 0; i < 5; i++) await req('/api/auth/login', { method: 'POST', body: { correo: MECA, password: 'incorrecta' } });
+  const r = await req('/api/auth/login', { method: 'POST', body: { correo: MECA, password: 'prueba-meca-123' } });
   assert.equal(r.status, 429);
 });
 
@@ -163,10 +174,76 @@ test('la base de datos también impide reparar sin autorización (CHECK)', async
   await pool.query('SELECT 1').catch(() => {});
 });
 
-test('restablecer datos de demostración vuelve a OS-001…OS-005 y el siguiente folio es OS-006', async () => {
-  assert.equal((await req('/api/demo/reset', { method: 'POST', as: 'admin' })).status, 200);
-  const lista = await req('/api/ordenes', { as: 'admin' });
-  assert.equal(lista.data.length, 5);
-  const r = await req('/api/ordenes', { method: 'POST', as: 'admin', body: { nombre: 'Otra Prueba', telefono: '55 9999 0000', modelo: 'VW Jetta', placas: 'JET-2024', motivo: 'Afinación' } });
-  assert.equal(r.data.folio, 'OS-006');
+test('cuentas iniciales: la cuenta antigua se renombra y el nombre del taller se publica', async () => {
+  const u = await pool.query("SELECT correo, nombre FROM usuarios WHERE rol = 'admin'");
+  assert.deepEqual(u.rows, [{ correo: ADMIN, nombre: 'Encargado' }]);
+  const v = await req('/api/version');
+  assert.equal(v.data.version, '3.2.0');
+  assert.equal(v.data.taller, 'Taller mecánico');
+});
+
+test('ya no existe la ruta de datos de demostración', async () => {
+  assert.equal((await req('/api/demo/reset', { method: 'POST', as: 'admin' })).status, 404);
+});
+
+test('usuarios: solo el encargado administra cuentas y valida los datos', async () => {
+  assert.equal((await req('/api/usuarios', { as: 'meca' })).status, 403);
+  const mal = await req('/api/usuarios', { method: 'POST', as: 'admin', body: { nombre: 'J', correo: 'sin-arroba', rol: 'jefe', password: '123' } });
+  assert.equal(mal.status, 400);
+  assert.ok(mal.data.campos.nombre && mal.data.campos.correo && mal.data.campos.rol && mal.data.campos.password);
+  const ok = await req('/api/usuarios', { method: 'POST', as: 'admin', body: { nombre: 'Juan Pérez', correo: 'Juan@Taller.mx', rol: 'mecanico', password: 'temporal-123' } });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.data.correo, 'juan@taller.mx');
+  assert.equal(ok.data.hash, undefined);
+  const dup = await req('/api/usuarios', { method: 'POST', as: 'admin', body: { nombre: 'Otro', correo: 'juan@taller.mx', rol: 'mecanico', password: 'temporal-123' } });
+  assert.ok(dup.data.campos.correo);
+  assert.equal((await req('/api/auth/login', { method: 'POST', body: { correo: 'juan@taller.mx', password: 'temporal-123' }, as: 'juan' })).status, 200);
+  assert.equal((await req('/api/ordenes', { as: 'juan' })).status, 200);
+  // Desactivar: pierde la sesión y ya no puede entrar
+  assert.equal((await req('/api/usuarios/' + ok.data.id, { method: 'PATCH', as: 'admin', body: { activo: false } })).status, 200);
+  assert.equal((await req('/api/ordenes', { as: 'juan' })).status, 401);
+  assert.equal((await req('/api/auth/login', { method: 'POST', body: { correo: 'juan@taller.mx', password: 'temporal-123' } })).status, 401);
+  // Reactivar con contraseña temporal nueva
+  await req('/api/usuarios/' + ok.data.id, { method: 'PATCH', as: 'admin', body: { activo: true, password: 'otra-temporal-9' } });
+  assert.equal((await req('/api/auth/login', { method: 'POST', body: { correo: 'juan@taller.mx', password: 'otra-temporal-9' } })).status, 200);
+});
+
+test('usuarios: el encargado no puede desactivarse ni quitarse el rol', async () => {
+  const yo = (await req('/api/usuarios', { as: 'admin' })).data.find(u => u.correo === ADMIN);
+  assert.equal((await req('/api/usuarios/' + yo.id, { method: 'PATCH', as: 'admin', body: { activo: false } })).status, 400);
+  assert.equal((await req('/api/usuarios/' + yo.id, { method: 'PATCH', as: 'admin', body: { rol: 'mecanico' } })).status, 400);
+});
+
+test('Mi cuenta: cambiar contraseña valida, cierra otras sesiones y deja entrar con la nueva', async () => {
+  await req('/api/auth/login', { method: 'POST', body: { correo: ADMIN, password: 'prueba-admin-123' }, as: 'admin2' });
+  const mal = await req('/api/cuenta/password', { method: 'POST', as: 'admin', body: { actual: 'equivocada', nueva: 'nueva-clave-456', confirmar: 'nueva-clave-456' } });
+  assert.equal(mal.status, 400); assert.ok(mal.data.campos.actual);
+  const corta = await req('/api/cuenta/password', { method: 'POST', as: 'admin', body: { actual: 'prueba-admin-123', nueva: 'corta', confirmar: 'corta' } });
+  assert.ok(corta.data.campos.nueva);
+  const distinta = await req('/api/cuenta/password', { method: 'POST', as: 'admin', body: { actual: 'prueba-admin-123', nueva: 'nueva-clave-456', confirmar: 'otra-cosa-789' } });
+  assert.ok(distinta.data.campos.confirmar);
+  const ok = await req('/api/cuenta/password', { method: 'POST', as: 'admin', body: { actual: 'prueba-admin-123', nueva: 'nueva-clave-456', confirmar: 'nueva-clave-456' } });
+  assert.equal(ok.status, 200);
+  assert.equal((await req('/api/ordenes', { as: 'admin' })).status, 200);   // esta sesión sigue (cookie nueva)
+  assert.equal((await req('/api/ordenes', { as: 'admin2' })).status, 401);  // la otra se cerró
+});
+
+test('reiniciar el servidor no sobrescribe la contraseña cambiada; RESTABLECER_CONTRASENA=si sí', async () => {
+  await ensureUsers(pool);
+  assert.equal((await req('/api/auth/login', { method: 'POST', body: { correo: ADMIN, password: 'nueva-clave-456' } })).status, 200);
+  process.env.RESTABLECER_CONTRASENA = 'si';
+  await ensureUsers(pool);
+  delete process.env.RESTABLECER_CONTRASENA;
+  assert.equal((await req('/api/auth/login', { method: 'POST', body: { correo: ADMIN, password: 'prueba-admin-123' }, as: 'admin' })).status, 200);
+});
+
+test('vaciar datos (02_vaciar_datos.sql) deja el sistema en blanco, conserva las cuentas y reinicia folios', async () => {
+  await pool.query(leerSql('02_vaciar_datos.sql'));
+  assert.deepEqual((await req('/api/ordenes', { as: 'admin' })).data, []);
+  assert.deepEqual((await req('/api/refacciones', { as: 'admin' })).data, []);
+  const r = await req('/api/ordenes', { method: 'POST', as: 'admin', body: { nombre: 'Primer Cliente', telefono: '771 123 4567', modelo: 'VW Jetta', placas: 'JET-2024', motivo: 'Afinación' } });
+  assert.equal(r.data.folio, 'OS-001');
+  const ref = await req('/api/refacciones', { method: 'POST', as: 'admin', body: { descripcion: 'Filtro de aceite', precio: '120', existencia: 4 } });
+  assert.equal(ref.data.codigo, 'RF-001');
+  assert.ok((await pool.query('SELECT COUNT(*)::int AS n FROM usuarios')).rows[0].n >= 3);
 });

@@ -21,8 +21,10 @@ export async function render(el, { param }) {
     const rows = await api('/clientes?q=' + encodeURIComponent(q.value.trim()));
     if (!sel && rows.length) sel = rows[0].id;
     lista.innerHTML = rows.length ? rows.map(c => `<li><button type="button" data-id="${c.id}" aria-pressed="${c.id === sel}"><b>${esc(c.nombre)}</b><small>${esc(c.telefono)}${c.placas ? ' · ' + esc(c.placas) : ''}</small></button></li>`).join('')
-      : '<li class="empty"><strong>No se encontró el cliente</strong>Revisa el nombre, teléfono o placas.</li>';
+      : q.value.trim() ? '<li class="empty"><strong>No se encontró el cliente</strong>Revisa el nombre, teléfono o placas.</li>'
+      : '<li class="empty"><strong>Aún no hay clientes</strong>Se registran automáticamente al crear una orden.</li>';
     st.textContent = plural(rows.length, 'cliente', 'clientes') + '.';
+    if (!rows.length && !q.value.trim()) det.innerHTML = '<p class="lead">Cuando registres la primera orden, aquí verás el historial de cada cliente.</p>';
   }
 
   async function detalle(id) {

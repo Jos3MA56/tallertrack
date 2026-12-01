@@ -1,9 +1,8 @@
 // API REST de TallerTrack (PostgreSQL). Todas las respuestas son JSON; los errores traen un mensaje en español.
 import { Router } from 'express';
 import { tx, todas, una } from './db.js';
-import { seedDemo } from './seed.js';
-import { createSession, destroySession, requireAuth, requireRole, verifyPassword } from './auth.js';
-import { VERSION, ESTADOS, REQUIEREN_AUTORIZACION, AUTORIZACION, FALLAS, PRIORIDADES, ROLES } from './config.js';
+import { createSession, destroySession, requireAuth, requireRole, verifyPassword, hashPassword } from './auth.js';
+import { VERSION, TALLER_NOMBRE, ESTADOS, REQUIEREN_AUTORIZACION, AUTORIZACION, FALLAS, PRIORIDADES, ROLES } from './config.js';
 import { nuevoCodigo, normCodigo, formatoCodigo } from './codigos.js';
 
 // ---------- utilidades ----------
@@ -26,6 +25,9 @@ function rateLimit(max, windowMs) {
     next();
   };
 }
+
+// Inicios de sesión por minuto desde una misma IP (las pruebas automáticas lo suben).
+const LIMITE_LOGIN = Number(process.env.LIMITE_LOGIN_MINUTO) || 10;
 
 // Bloqueo por cuenta: 5 contraseñas incorrectas en 15 minutos bloquean esa cuenta 15 minutos.
 const fallidos = new Map();
@@ -52,10 +54,10 @@ export function buildApi(pool) {
   });
 
   // ---------- públicas ----------
-  r.get('/version', (_req, res) => res.json({ version: VERSION }));
+  r.get('/version', (_req, res) => res.json({ version: VERSION, taller: TALLER_NOMBRE }));
   r.get('/catalogos', (_req, res) => res.json({ estados: ESTADOS, requierenAutorizacion: REQUIEREN_AUTORIZACION, autorizacion: AUTORIZACION, fallas: FALLAS, prioridades: PRIORIDADES }));
 
-  r.post('/auth/login', rateLimit(10, 60e3), async (req, res) => {
+  r.post('/auth/login', rateLimit(LIMITE_LOGIN, 60e3), async (req, res) => {
     const correo = txt(req.body?.correo, 120).toLowerCase();
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const campos = {};
@@ -288,7 +290,7 @@ export function buildApi(pool) {
     res.json(r2);
   });
 
-  // Datos del experimento (solo encargado)
+  // Registro de uso para el experimento (solo encargado)
   r.get('/eventos/resumen', requireRole('admin'), async (_req, res) => {
     res.json(await todas(pool, 'SELECT tipo, resultado, COUNT(*)::int AS n FROM eventos GROUP BY tipo, resultado ORDER BY tipo'));
   });
@@ -300,9 +302,77 @@ export function buildApi(pool) {
     res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="eventos_tallertrack.csv"').send('﻿' + csv);
   });
 
-  r.post('/demo/reset', requireRole('admin'), async (req, res) => {
-    await seedDemo(pool); await evento(req, 'demo_reset');
+  // ---------- cuentas del personal ----------
+  const CORREO_OK = /^[^\s@]{1,64}@[^\s@]{1,100}$/;
+  const passTxt = v => (typeof v === 'string' ? v : '');
+  const validarPass = (pass, campo, campos) => {
+    if (pass.length < 8) campos[campo] = 'La contraseña debe tener al menos 8 caracteres.';
+    else if (pass.length > 128) campos[campo] = 'La contraseña es demasiado larga (máximo 128 caracteres).';
+  };
+  const publicoUsuario = u => ({ id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol, rolNombre: ROLES[u.rol], activo: u.activo, creado: u.creado });
+
+  // Mi cuenta: cualquier usuario cambia su propia contraseña. Se cierran sus otras sesiones.
+  r.post('/cuenta/password', requireAuth, async (req, res) => {
+    const actual = passTxt(req.body?.actual), nueva = passTxt(req.body?.nueva), confirmar = passTxt(req.body?.confirmar);
+    const campos = {};
+    if (!actual) campos.actual = 'Escribe tu contraseña actual.';
+    validarPass(nueva, 'nueva', campos);
+    if (!campos.nueva && nueva === actual) campos.nueva = 'La contraseña nueva debe ser distinta de la actual.';
+    if (!campos.nueva && confirmar !== nueva) campos.confirmar = 'La confirmación no coincide con la contraseña nueva.';
+    conCampos(campos);
+    const u = await una(pool, 'SELECT id, hash, salt FROM usuarios WHERE id = $1', [req.usuario.id]);
+    if (!verifyPassword(actual, u.hash, u.salt)) fail('Revisa los campos marcados.', { actual: 'La contraseña actual no es correcta.' });
+    const { hash, salt } = hashPassword(nueva);
+    await pool.query('UPDATE usuarios SET hash = $1, salt = $2 WHERE id = $3', [hash, salt, u.id]);
+    await pool.query('DELETE FROM sesiones WHERE usuario_id = $1', [u.id]);
+    await createSession(pool, u.id, res);
     res.json({ ok: true });
+  });
+
+  // Usuarios (solo encargado): alta del personal, activar o desactivar, cambiar rol y asignar contraseña temporal.
+  r.get('/usuarios', requireRole('admin'), async (_req, res) => {
+    res.json((await todas(pool, 'SELECT id, nombre, correo, rol, activo, creado FROM usuarios ORDER BY activo DESC, rol, nombre')).map(publicoUsuario));
+  });
+
+  r.post('/usuarios', requireRole('admin'), async (req, res) => {
+    const nombre = txt(req.body?.nombre, 80), correo = txt(req.body?.correo, 120).toLowerCase(), rol = txt(req.body?.rol, 20);
+    const password = passTxt(req.body?.password);
+    const campos = {};
+    if (nombre.length < 2) campos.nombre = 'Escribe el nombre de la persona.';
+    if (!CORREO_OK.test(correo)) campos.correo = 'Escribe un correo válido, por ejemplo juan@taller.com.';
+    if (!ROLES[rol]) campos.rol = 'Elige el rol.';
+    validarPass(password, 'password', campos);
+    if (!campos.correo && await una(pool, 'SELECT 1 FROM usuarios WHERE correo = $1', [correo])) campos.correo = 'Ya existe una cuenta con ese correo.';
+    conCampos(campos);
+    const { hash, salt } = hashPassword(password);
+    const u = await una(pool, 'INSERT INTO usuarios (nombre, correo, rol, hash, salt) VALUES ($1, $2, $3, $4, $5) RETURNING id, nombre, correo, rol, activo, creado', [nombre, correo, rol, hash, salt]);
+    res.status(201).json(publicoUsuario(u));
+  });
+
+  r.patch('/usuarios/:id', requireRole('admin'), async (req, res) => {
+    const id = Number(req.params.id);
+    const u = Number.isInteger(id) ? await una(pool, 'SELECT id, nombre, correo, rol, activo, creado FROM usuarios WHERE id = $1', [id]) : null;
+    if (!u) throw new HttpError(404, 'No se encontró la cuenta.');
+    const b = req.body || {};
+    const cambios = {};
+    if (typeof b.activo === 'boolean') cambios.activo = b.activo;
+    if (b.rol !== undefined) { if (!ROLES[b.rol]) fail('Elige un rol válido.'); cambios.rol = b.rol; }
+    if (b.password !== undefined) { const campos = {}; validarPass(passTxt(b.password), 'password', campos); conCampos(campos); }
+    if (u.id === req.usuario.id && (cambios.activo === false || (cambios.rol && cambios.rol !== u.rol)))
+      fail('No puedes desactivar tu propia cuenta ni quitarte el rol de encargado.');
+    if (u.id === req.usuario.id && b.password !== undefined) fail('Para cambiar tu propia contraseña usa "Mi cuenta".');
+    const dejaDeSerAdmin = u.rol === 'admin' && u.activo && (cambios.activo === false || (cambios.rol && cambios.rol !== 'admin'));
+    if (dejaDeSerAdmin && (await una(pool, 'SELECT COUNT(*)::int AS n FROM usuarios WHERE rol = $1 AND activo AND id <> $2', ['admin', u.id])).n === 0)
+      fail('Debe quedar al menos un encargado activo.');
+    const fin = await tx(pool, async c => {
+      if (cambios.activo !== undefined) await c.query('UPDATE usuarios SET activo = $1 WHERE id = $2', [cambios.activo, u.id]);
+      if (cambios.rol) await c.query('UPDATE usuarios SET rol = $1 WHERE id = $2', [cambios.rol, u.id]);
+      if (b.password !== undefined) { const { hash, salt } = hashPassword(b.password); await c.query('UPDATE usuarios SET hash = $1, salt = $2 WHERE id = $3', [hash, salt, u.id]); }
+      // Si se desactiva, cambia de rol o se le asigna otra contraseña, se cierran sus sesiones abiertas.
+      if (cambios.activo === false || cambios.rol || b.password !== undefined) await c.query('DELETE FROM sesiones WHERE usuario_id = $1', [u.id]);
+      return una(c, 'SELECT id, nombre, correo, rol, activo, creado FROM usuarios WHERE id = $1', [u.id]);
+    });
+    res.json(publicoUsuario(fin));
   });
 
   // Errores

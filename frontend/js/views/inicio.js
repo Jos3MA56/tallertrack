@@ -1,6 +1,6 @@
 // Vista 1 · Inicio: resumen del taller, órdenes recientes y accesos rápidos.
 import { api } from '../api.js';
-import { esc, badge, fecha, plural, toast, confirmar, placasTxt } from '../ui.js';
+import { esc, badge, fecha, plural, placasTxt } from '../ui.js';
 
 const ETIQUETAS = {
   busqueda_ordenes: { con_resultados: 'Búsquedas con resultado', sin_resultados: 'Búsquedas sin resultado' },
@@ -21,7 +21,15 @@ export async function render(el, _p, ctx) {
   ];
   const esAdmin = ctx.usuario.rol === 'admin';
   el.innerHTML = `
-    <div class="head"><div><h1>Bienvenido al sistema</h1><p class="lead">Resumen del estado actual del taller. <span class="demo-tag">Datos de demostración</span></p></div></div>
+    <div class="head"><div><h1>Bienvenido, ${esc(ctx.usuario.nombre)}</h1><p class="lead">Resumen del estado actual del taller.</p></div></div>
+    ${r.total === 0 ? `<section class="card mb" aria-labelledby="ini-t">
+      <h2 id="ini-t">Primeros pasos</h2>
+      <ol class="pasos-inicio">
+        <li><a href="#/cuenta">Cambia tu contraseña</a> por una que solo tú conozcas.</li>
+        ${esAdmin ? '<li><a href="#/usuarios">Da de alta a tus mecánicos</a> para que cada uno entre con su propia cuenta.</li><li><a href="#/refacciones">Registra tus refacciones</a> y sus existencias (opcional).</li>' : ''}
+        <li><a href="#/nueva">Registra la primera orden</a> cuando recibas un vehículo y entrégale al cliente su comprobante con el código de consulta.</li>
+      </ol>
+    </section>` : ''}
     <section aria-labelledby="kpi-t"><h2 id="kpi-t" class="sr-only">Resumen de órdenes</h2>
       <ul class="grid-kpi" role="list">
         ${kpis.map(([l, n, href]) => `<li><a class="card kpi" href="${href}"><span class="l">${l}</span><span class="n">${n}</span><span class="sr-only">. Ver lista</span></a></li>`).join('')}
@@ -33,7 +41,7 @@ export async function render(el, _p, ctx) {
         <div class="table-wrap"><table class="stack">
           <caption class="sr-only">Las cinco órdenes más recientes</caption>
           <thead><tr><th scope="col">Folio</th><th scope="col">Ingreso</th><th scope="col">Cliente</th><th scope="col">Vehículo</th><th scope="col">Estado</th></tr></thead>
-          <tbody>${r.recientes.map(o => `<tr>
+          <tbody>${r.recientes.length ? '' : '<tr><td colspan="5" class="empty"><strong>Aún no hay órdenes</strong>Las órdenes nuevas aparecerán aquí.</td></tr>'}${r.recientes.map(o => `<tr>
             <td data-label="Folio" class="nowrap"><a href="#/orden/${esc(o.folio)}"><b>${esc(o.folio)}</b></a></td>
             <td data-label="Ingreso" class="nowrap">${fecha(o.fecha_ingreso)}</td>
             <td data-label="Cliente">${esc(o.cliente)}</td>
@@ -54,12 +62,11 @@ export async function render(el, _p, ctx) {
           ${r.refaccionesBajas ? `<p class="note mt">Hay ${plural(r.refaccionesBajas, 'refacción', 'refacciones')} con existencia baja. <a href="#/refacciones">Revisar</a></p>` : ''}
         </section>
         ${esAdmin ? `<section class="card" aria-labelledby="exp-t" id="exp">
-          <h2 id="exp-t">Datos para el experimento</h2>
-          <p class="lead mb">Eventos de uso sin datos personales. Sirven como apoyo, no sustituyen el formato de observación.</p>
+          <h2 id="exp-t">Registro de uso</h2>
+          <p class="lead mb">Cuántas veces se usa cada función. No guarda nombres, teléfonos ni placas.</p>
           <div id="exp-tabla" class="loading">Cargando…</div>
           <div class="btn-row">
-            <a class="btn secondary" href="/api/eventos.csv" download>Descargar eventos (CSV)</a>
-            <button class="btn danger" id="reset">Restablecer datos de demostración</button>
+            <a class="btn secondary" href="/api/eventos.csv" download>Descargar registro (CSV)</a>
           </div>
         </section>` : ''}
       </div>
@@ -75,12 +82,5 @@ export async function render(el, _p, ctx) {
       }
     }
     el.querySelector('#exp-tabla').outerHTML = `<div class="table-wrap"><table><caption class="sr-only">Conteo de eventos</caption><tbody>${filas.join('')}</tbody></table></div>`;
-    el.querySelector('#reset').addEventListener('click', async () => {
-      const ok = await confirmar('¿Restablecer los datos de demostración?',
-        'Se borran las órdenes, clientes y refacciones capturados y se vuelven a cargar OS-001 a OS-005. Los eventos del experimento se conservan.', 'Sí, restablecer');
-      if (!ok) return;
-      try { await api('/demo/reset', { method: 'POST' }); toast('Datos de demostración restablecidos.'); render(el, _p, ctx); }
-      catch (e) { toast(e.message, { error: true }); }
-    });
   }
 }
