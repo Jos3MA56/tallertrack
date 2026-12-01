@@ -22,14 +22,6 @@ export async function render(el, _p, ctx) {
   const esAdmin = ctx.usuario.rol === 'admin';
   el.innerHTML = `
     <div class="head"><div><h1>Bienvenido, ${esc(ctx.usuario.nombre)}</h1><p class="lead">Resumen del estado actual del taller.</p></div></div>
-    ${r.total === 0 ? `<section class="card mb" aria-labelledby="ini-t">
-      <h2 id="ini-t">Primeros pasos</h2>
-      <ol class="pasos-inicio">
-        <li><a href="#/cuenta">Cambia tu contraseña</a> por una que solo tú conozcas.</li>
-        ${esAdmin ? '<li><a href="#/usuarios">Da de alta a tus mecánicos</a> para que cada uno entre con su propia cuenta.</li><li><a href="#/refacciones">Registra tus refacciones</a> y sus existencias (opcional).</li>' : ''}
-        <li><a href="#/nueva">Registra la primera orden</a> cuando recibas un vehículo y entrégale al cliente su comprobante con el código de consulta.</li>
-      </ol>
-    </section>` : ''}
     <section aria-labelledby="kpi-t"><h2 id="kpi-t" class="sr-only">Resumen de órdenes</h2>
       <ul class="grid-kpi" role="list">
         ${kpis.map(([l, n, href]) => `<li><a class="card kpi" href="${href}"><span class="l">${l}</span><span class="n">${n}</span><span class="sr-only">. Ver lista</span></a></li>`).join('')}
