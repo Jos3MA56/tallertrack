@@ -59,6 +59,7 @@ export async function render(el, _p, ctx) {
           <div id="exp-tabla" class="loading">Cargando…</div>
           <div class="btn-row">
             <a class="btn secondary" href="/api/eventos.csv" download>Descargar registro (CSV)</a>
+            <a class="btn secondary" href="/api/eventos.json" download>Descargar registro (JSON)</a>
           </div>
         </section>` : ''}
       </div>

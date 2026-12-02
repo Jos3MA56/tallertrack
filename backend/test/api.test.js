@@ -166,6 +166,21 @@ test('eventos del experimento: CSV solo para el encargado', async () => {
   assert.match(r.data, /bloqueo_autorizacion/);
 });
 
+test('eventos del experimento: JSON solo para el encargado con el entorno de exportación', async () => {
+  const ruta = '/api/eventos.json';
+  assert.equal((await req(ruta)).status, 401);
+  assert.equal((await req(ruta, { as: 'meca' })).status, 403);
+
+  const r = await fetch(base + ruta, { headers: { Cookie: cookies.admin } });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-disposition'), /attachment; filename="?eventos_tallertrack\.json"?/);
+  const registro = await r.json();
+  assert.equal(registro.isProduction, process.env.NODE_ENV === 'production');
+  const evento = registro.eventos.find(e => e.tipo === 'busqueda_ordenes' && e.resultado === 'sin_resultados');
+  assert.ok(evento);
+  assert.deepEqual(Object.keys(evento).sort(), ['fecha_utc', 'folio', 'id', 'resultado', 'rol', 'tipo']);
+});
+
 test('la base de datos también impide reparar sin autorización (CHECK)', async () => {
   // OS-006 se creó en una prueba anterior y sigue sin autorización
   await assert.rejects(pool.query("UPDATE ordenes SET estado = 'En reparación' WHERE folio = 'OS-006'"), /reparacion_requiere_autorizacion/);
@@ -182,6 +197,51 @@ test('diagnóstico: si la falla es «Otro» hay que escribir cuál', async () =>
   assert.equal(ok.data.falla, 'Otro: Cerradura de puerta');
   const normal = await req('/api/ordenes/OS-002/diagnostico', { method: 'PUT', as: 'meca', body: { ...base, falla: 'Escape', falla_otro: 'se ignora' } });
   assert.equal(normal.data.falla, 'Escape');
+});
+
+test('importar JSON valida permisos y filas, guarda la orden en el tablero y evita duplicar idOrigen', async () => {
+  const ruta = '/api/ordenes/importar';
+  const orden = {
+    idOrigen: 'TALLER-149', tipoDato: 'REAL', nombre: 'Cliente de prueba', telefono: '771 222 2222',
+    modelo: 'Honda Fit', placas: 'HFT-149', motivo: 'Servicio de frenos', fecha_ingreso: '2026-11-30',
+    estado: 'En reparación', autorizacion: 'autoriza', total_centavos: 145000,
+  };
+  const enviar = (body, as = 'admin') => req(ruta, { method: 'POST', as, body });
+  const resumen = () => req('/api/resumen', { as: 'admin' });
+  const antes = (await resumen()).data;
+  const body = { ordenes: [orden] };
+  assert.equal((await enviar(body, 'meca')).status, 403);
+  assert.equal((await enviar(body, 'sinSesion')).status, 401);
+  assert.equal((await enviar({ eventos: [] })).status, 400);
+
+  const previa = await enviar(body);
+  assert.deepEqual(previa.data.filas[0].errores, []);
+  assert.equal((await resumen()).data.total, antes.total);
+  const invalida = { ...orden, idOrigen: 'TALLER-150', autorizacion: 'pendiente' };
+  const invalidaFecha = { ...orden, idOrigen: 'TALLER-151', fecha_ingreso: '2026-02-30' };
+  const fallo = await enviar({ ordenes: [orden, invalida, invalidaFecha], confirmar: true });
+  assert.equal(fallo.status, 422);
+  assert.match(fallo.data.filas[1].errores.join(' '), /requiere autorización/);
+  assert.match(fallo.data.filas[2].errores.join(' '), /fecha ISO/);
+  assert.equal((await resumen()).data.total, antes.total);
+
+  const conflicto = await enviar({ ordenes: [{ ...orden, placas: 'ABC-1234' }] });
+  assert.match(conflicto.data.filas[0].errores.join(' '), /asociado a otro cliente/);
+  const guardada = await enviar({ ...body, confirmar: true });
+  assert.deepEqual(guardada.data, { importadas: 1, omitidas: 0 });
+  const despues = (await resumen()).data;
+  assert.equal(despues.total, antes.total + 1);
+  assert.equal(despues.porEstado['En reparación'], antes.porEstado['En reparación'] + 1);
+
+  const repetida = await enviar(body);
+  const folio = repetida.data.filas[0].folio;
+  assert.match(folio, /^OS-/);
+  const detalle = (await req('/api/ordenes/' + folio, { as: 'admin' })).data;
+  assert.equal(detalle.fecha_ingreso, '2026-11-30T06:00:00.000Z');
+  assert.equal(detalle.estado, orden.estado);
+  assert.equal(detalle.tipo_dato, orden.tipoDato);
+  assert.equal(detalle.total_centavos, orden.total_centavos);
+  assert.deepEqual((await enviar({ ...body, confirmar: true })).data, { importadas: 0, omitidas: 1 });
 });
 
 test('cuentas iniciales: la cuenta antigua se renombra y el nombre del taller se publica', async () => {

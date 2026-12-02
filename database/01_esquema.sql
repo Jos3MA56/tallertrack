@@ -65,6 +65,11 @@ CREATE TABLE IF NOT EXISTS ordenes (
     CHECK (estado NOT IN ('En reparación', 'Esperando piezas', 'Terminada') OR autorizacion = 'autoriza')
 );
 
+-- Columnas opcionales para órdenes importadas; también se agregan a bases existentes.
+ALTER TABLE ordenes ADD COLUMN IF NOT EXISTS referencia_importacion text;
+ALTER TABLE ordenes ADD COLUMN IF NOT EXISTS tipo_dato text CHECK (tipo_dato IN ('REAL', 'SIMULACION'));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ordenes_referencia_importacion ON ordenes (referencia_importacion);
+
 CREATE TABLE IF NOT EXISTS historial_estados (
   id          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   orden_id    integer     NOT NULL REFERENCES ordenes(id) ON DELETE CASCADE,

@@ -1,12 +1,29 @@
 // Vista 3 · Órdenes de servicio: búsqueda por folio, cliente, vehículo o placas y filtro por estado.
 import { api } from '../api.js';
+import { configurarImportacion } from './importar-ordenes.js';
 import { esc, badge, fecha, plural, debounce, campo, placasTxt } from '../ui.js';
 
 export async function render(el, { query }, ctx) {
+  const esAdmin = ctx.usuario.rol === 'admin';
   const estadoIni = query.get('estado') || '';
   el.innerHTML = `
     <div class="head"><div><h1>Órdenes de servicio</h1><p class="lead">Consulta las órdenes y revisa su estado.</p></div>
-      <a class="btn" href="#/nueva">Nueva orden</a></div>
+      <div class="btn-row">
+        ${esAdmin ? '<button type="button" class="btn secondary" id="abrir-importacion" aria-haspopup="dialog">Importar JSON</button>' : ''}
+        <a class="btn" href="#/nueva">Nueva orden</a>
+      </div>
+    </div>
+    ${esAdmin ? `<dialog id="importar-ordenes" aria-labelledby="importar-titulo">
+      <h2 id="importar-titulo">Importar órdenes desde JSON</h2>
+      ${campo({ id: 'archivo-ordenes', label: 'Archivo JSON', type: 'file', hint: 'Hasta 50 órdenes y 128 KB por archivo.', attrs: 'accept=".json,application/json" autofocus' })}
+      <p class="note mt"><a href="/plantilla-ordenes.json" download>Descargar plantilla JSON</a></p>
+      <p class="status-line" id="importacion-mensaje" role="status"></p>
+      <ol id="importacion-filas"></ol>
+      <div class="btn-row">
+        <button type="button" class="btn secondary" id="cerrar-importacion">Cerrar</button>
+        <button type="button" class="btn" id="confirmar-importacion" disabled>Confirmar importación</button>
+      </div>
+    </dialog>` : ''}
     <section class="card">
       <form class="search-row" role="search" aria-label="Buscar órdenes" id="f">
         ${campo({ id: 'q', label: 'Buscar orden', type: 'search', hint: 'Escribe folio, cliente, vehículo, placas o número de serie. Ejemplo: OS-014 o ABC-1234', attrs: 'autocomplete="off"' })}
@@ -50,5 +67,10 @@ export async function render(el, { query }, ctx) {
   }
   q.addEventListener('input', debounce(cargar, 350));
   estado.addEventListener('change', cargar);
+  if (esAdmin) configurarImportacion(el, async () => {
+    q.value = '';
+    estado.value = '';
+    await cargar();
+  });
   await cargar();
 }

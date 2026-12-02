@@ -155,12 +155,17 @@ La primera vez que arranca, si no hay ningún Encargado (o Mecánico), el servid
 | Generar folios y códigos, y aplicar la regla de autorización | Vaciar los datos antes de empezar (`02_vaciar_datos.sql`, una vez) |
 | Mostrar el avance al cliente en el portal | Cronometrar las tareas y registrar ayudas en el formato de observación |
 | Preparar el comprobante y el mensaje de WhatsApp con el enlace al portal | Entregar el comprobante impreso o tocar «Enviar» en WhatsApp |
-| Registrar eventos de uso sin datos personales (CSV) | Anonimizar, limpiar y analizar los datos; decidir |
+| Registrar eventos de uso sin datos personales (CSV y JSON) | Anonimizar, limpiar y analizar los datos; decidir |
 | Validar campos y mostrar errores; administrar cuentas | Dar de alta al personal y entregar contraseñas temporales en persona |
 
-## 9. Registro de uso (`/api/eventos.csv`)
+## 9. Registro de uso
 
-Solo el encargado puede descargarlo. No contiene nombres, teléfonos, correos ni placas.
+En **Inicio → Registro de uso**, el encargado puede descargar CSV (`/api/eventos.csv`) o JSON (`/api/eventos.json`).
+Ambos formatos excluyen nombres, teléfonos, correos y placas.
+
+El JSON incluye el arreglo `eventos` y el booleano `isProduction`. El valor es `true` si el servidor
+que genera el archivo tiene `NODE_ENV=production` y `false` en los demás entornos. El campo describe
+el entorno de exportación para todo el archivo.
 También se puede consultar en Neon (SQL Editor): `SELECT tipo, resultado, COUNT(*) FROM eventos GROUP BY 1, 2;`
 
 | Columna | Descripción |
@@ -174,6 +179,25 @@ También se puede consultar en Neon (SQL Editor): `SELECT tipo, resultado, COUNT
 
 Los eventos **apoyan** la medición; el indicador principal (tareas completadas sin ayuda directa en ≤ 10 min)
 se registra en el formato de observación de cada sesión.
+
+### Importar órdenes desde JSON
+
+Con una cuenta de encargado, abre **Órdenes → Importar JSON**. Descarga la plantilla desde el cuadro de
+importación, reemplaza sus datos ficticios y selecciona tu archivo. La vista previa indica qué órdenes
+se guardarán, cuáles ya se importaron y qué datos necesitan corrección. Después de confirmar, las órdenes
+guardadas se cuentan en Inicio y aparecen en el listado de Órdenes.
+
+- Cada archivo admite hasta 50 órdenes y 128 KB. Puedes usar un arreglo JSON o un objeto con la clave `ordenes`.
+- Cada orden requiere `idOrigen` (una referencia estable y única de tu fuente), `nombre`, `telefono`, `modelo`,
+  `motivo` y `placas`. Para vehículos sin placas, usa `sin_placas: true` e `identificacion` con el NIV o permiso.
+- Conserva el mismo `idOrigen` al volver a cargar una orden ya importada. TallerTrack le asigna su propio folio.
+- Usa `tipoDato: "REAL"` para datos reales o `"SIMULACION"` para ficticios. El campo es opcional.
+- `fecha_ingreso` acepta `AAAA-MM-DD` (hora de Ciudad de México) o fecha y hora ISO con zona horaria.
+  Si se omite, se usa la fecha de importación. Si omites `estado`, la orden queda en espera de autorización.
+- Para estados En reparación, Esperando piezas y Terminada, incluye `autorizacion: "autoriza"`.
+  Puedes incluir `concepto` y `total_centavos` para conservar el presupuesto. También acepta `correo` y `anio`.
+- Si una fila tiene errores, el lote se conserva sin cambios hasta que corrijas el archivo. Las órdenes que
+  ya estaban en el sistema se conservan, incluidas las de demostración.
 
 ## 10. Límites conocidos
 

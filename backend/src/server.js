@@ -43,6 +43,11 @@ export function createApp(pool) {
     }
     next();
   });
+  app.use('/api/ordenes/importar', express.json({ limit: '132kb' }), (err, _req, res, next) => {
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'El archivo excede el tamaño permitido.' });
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'El archivo no contiene JSON válido.' });
+    next(err);
+  });
   app.use(express.json({ limit: '20kb' }));
   app.use(loadUser(pool));
   app.use('/api', buildApi(pool));

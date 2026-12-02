@@ -1,0 +1,16 @@
+{
+  "ordenes": [
+    {
+      "idOrigen": "TALLER-001",
+      "tipoDato": "SIMULACION",
+      "nombre": "Cliente de ejemplo",
+      "telefono": "0000000000",
+      "modelo": "Toyota Corolla",
+      "placas": "ABC-123",
+      "motivo": "Revisión de frenos",
+      "fecha_ingreso": "2026-11-30",
+      "estado": "Espera de autorización",
+      "autorizacion": "pendiente"
+    }
+  ]
+}

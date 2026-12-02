@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { tx, todas, una } from './db.js';
 import { createSession, destroySession, requireAuth, requireRole, verifyPassword, hashPassword } from './auth.js';
-import { VERSION, TALLER_NOMBRE, ESTADOS, REQUIEREN_AUTORIZACION, AUTORIZACION, FALLAS, PRIORIDADES, ROLES } from './config.js';
+import { VERSION, IS_PROD, TALLER_NOMBRE, ESTADOS, REQUIEREN_AUTORIZACION, AUTORIZACION, FALLAS, PRIORIDADES, ROLES } from './config.js';
 import { nuevoCodigo, normCodigo, formatoCodigo } from './codigos.js';
 
 // ---------- utilidades ----------
@@ -35,10 +35,118 @@ const MAX_FALLOS = 5, VENTANA = 15 * 60e3;
 const cuentaBloqueada = correo => { const f = fallidos.get(correo); return f && f.n >= MAX_FALLOS && Date.now() - f.t < VENTANA; };
 const registrarFallo = correo => { const f = fallidos.get(correo); if (!f || Date.now() - f.t > VENTANA) fallidos.set(correo, { n: 1, t: Date.now() }); else f.n++; };
 
+function validarDatosOrden(b) {
+  const d = { nombre: txt(b.nombre, 100), telefono: txt(b.telefono, 20), correo: txt(b.correo, 120).toLowerCase(), modelo: txt(b.modelo, 80),
+    anio: txt(String(b.anio ?? ''), 4), sinPlacas: b.sin_placas === true || b.sin_placas === 'on' || b.sin_placas === 'true',
+    placas: normPlacas(b.placas), identificacion: normIdent(b.identificacion), motivo: txt(b.motivo, 500) };
+  if (d.sinPlacas) d.placas = '';
+  const campos = {};
+  if (!d.nombre) campos.nombre = 'Escribe el nombre del cliente.';
+  if (!/^[\d\s()+-]{8,20}$/.test(d.telefono)) campos.telefono = 'Escribe un teléfono de 10 dígitos, por ejemplo 55 1234 5678.';
+  if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) campos.correo = 'El correo no tiene un formato válido.';
+  if (!d.modelo) campos.modelo = 'Escribe la marca y el modelo.';
+  if (d.anio && !(Number(d.anio) >= 1950 && Number(d.anio) <= new Date().getFullYear() + 1)) campos.anio = 'Escribe un año entre 1950 y el próximo año.';
+  if (!d.sinPlacas && !/^[A-Z0-9-]{5,10}$/.test(d.placas)) campos.placas = 'Escribe las placas con letras, números y guiones, por ejemplo ABC-1234, o marca que el vehículo no tiene placas.';
+  if (d.sinPlacas && !/^[A-Z0-9-]{5,30}$/.test(d.identificacion)) campos.identificacion = 'Sin placas, escribe el número de serie (NIV) o el número del permiso provisional.';
+  if (!d.sinPlacas && d.identificacion && !/^[A-Z0-9-]{5,30}$/.test(d.identificacion)) campos.identificacion = 'El número de serie o permiso solo lleva letras, números y guiones.';
+  if (!d.motivo) campos.motivo = 'Describe el problema reportado.';
+  return { d, campos };
+}
+
+async function buscarVehiculo(db, d) {
+  return una(db, `SELECT v.id, c.nombre, c.telefono FROM vehiculos v JOIN clientes c ON c.id = v.cliente_id
+    WHERE ${d.placas ? 'v.placas' : 'v.identificacion'} = $1`, [d.placas || d.identificacion]);
+}
+
+async function crearVehiculo(db, d) {
+  const cli = await una(db, 'INSERT INTO clientes (nombre, telefono, correo) VALUES ($1, $2, $3) RETURNING id', [d.nombre, d.telefono, d.correo || null]);
+  return una(db, 'INSERT INTO vehiculos (cliente_id, marca_modelo, anio, placas, identificacion) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+    [cli.id, d.modelo, d.anio ? Number(d.anio) : null, d.placas || null, d.identificacion || null]);
+}
+
+async function siguienteFolio(db) {
+  const { n } = await una(db, "SELECT nextval('folio_seq')::int AS n");
+  return 'OS-' + String(n).padStart(3, '0');
+}
+
+const coincideCliente = (a, b) => a.nombre.toLowerCase() === b.nombre.toLowerCase()
+  && a.telefono.replace(/\D/g, '') === b.telefono.replace(/\D/g, '');
+
+function leerOrdenImportada(b, fila) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) {
+    return { fila, errores: ['Se esperaba un objeto con los datos de la orden.'] };
+  }
+  const anioValido = b.anio == null || b.anio === '' || /^\d{4}$/.test(typeof b.anio === 'number' || typeof b.anio === 'string' ? b.anio : '');
+  const { d, campos } = validarDatosOrden({ ...b, anio: anioValido ? b.anio : null });
+  if (!anioValido) campos.anio = 'Escribe el año con cuatro dígitos.';
+  const limitesTexto = { nombre: 100, telefono: 20, correo: 120, modelo: 80, placas: 10, identificacion: 30, motivo: 500, concepto: 500 };
+  for (const [campo, maximo] of Object.entries(limitesTexto)) {
+    const valor = b[campo];
+    if (valor != null && (typeof valor !== 'string' || valor.trim().length > maximo || valor.includes('\0'))) {
+      campos[campo] = `El campo ${campo} debe ser texto de hasta ${maximo} caracteres.`;
+    }
+  }
+  const referencia = typeof b.idOrigen === 'string' ? b.idOrigen.trim() : '';
+  if (!/^[A-Za-z0-9._-]{1,80}$/.test(referencia)) campos.idOrigen = 'Incluye un idOrigen único de hasta 80 caracteres (letras, números, puntos, guiones o guiones bajos).';
+  const estado = b.estado ?? 'Espera de autorización';
+  if (!ESTADOS.includes(estado)) campos.estado = 'El estado de la orden no es válido.';
+  const autorizacion = b.autorizacion ?? 'pendiente';
+  if (typeof autorizacion !== 'string' || !Object.hasOwn(AUTORIZACION, autorizacion)) campos.autorizacion = 'Usa pendiente, autoriza o no_autoriza.';
+  if (REQUIEREN_AUTORIZACION.includes(estado) && autorizacion !== 'autoriza') campos.autorizacion = 'Ese estado requiere autorización del cliente.';
+  if (b.tipoDato != null && !['REAL', 'SIMULACION'].includes(b.tipoDato)) campos.tipoDato = 'Usa REAL o SIMULACION.';
+  if (b.total_centavos != null && (!Number.isInteger(b.total_centavos) || b.total_centavos < 0 || b.total_centavos > 2147483647)) {
+    campos.total_centavos = 'El total en centavos debe ser un entero válido mayor o igual a cero.';
+  }
+  const fecha = b.fecha_ingreso ?? null;
+  if (fecha !== null) {
+    const formato = typeof fecha === 'string' && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2}))?$/.test(fecha);
+    const dia = formato ? new Date(fecha.slice(0, 10) + 'T00:00:00Z') : null;
+    if (!dia || !Number.isFinite(Date.parse(fecha)) || dia.toISOString().slice(0, 10) !== fecha.slice(0, 10) || fecha.startsWith('0000')) {
+      campos.fecha_ingreso = 'Usa AAAA-MM-DD o una fecha ISO con zona horaria.';
+    }
+  }
+  return { fila, referencia, d, estado, autorizacion, fecha, tipoDato: b.tipoDato ?? null,
+    total: b.total_centavos ?? null, concepto: txt(b.concepto, 500) || null, errores: Object.values(campos) };
+}
+
+async function revisarOrdenesImportadas(db, ordenes) {
+  const revisadas = ordenes.map((b, i) => leerOrdenImportada(b, i + 1));
+  const referencias = new Set();
+  const vehiculos = new Map();
+  for (const orden of revisadas) {
+    if (orden.errores.length) continue;
+    if (referencias.has(orden.referencia)) {
+      orden.errores.push('El idOrigen está repetido en el archivo.');
+      continue;
+    }
+    referencias.add(orden.referencia);
+    const existente = await una(db, 'SELECT folio FROM ordenes WHERE referencia_importacion = $1', [orden.referencia]);
+    if (existente) {
+      orden.folio = existente.folio;
+      continue;
+    }
+    const { d } = orden;
+    const clave = d.placas ? 'placa:' + d.placas : 'identificacion:' + d.identificacion;
+    const cliente = vehiculos.get(clave) ?? await buscarVehiculo(db, d);
+    if (cliente && !coincideCliente(cliente, d)) orden.errores.push('El vehículo está asociado a otro cliente.');
+    vehiculos.set(clave, cliente ?? d);
+  }
+  return revisadas;
+}
+
+function resumenImportacion(revisadas) {
+  return revisadas.map(({ fila, referencia, d, estado, tipoDato, errores, folio }) => ({
+    fila, idOrigen: referencia, cliente: d?.nombre, vehiculo: d?.modelo, estado, tipoDato, errores, folio,
+  }));
+}
+
 // Consulta base para listas de órdenes
 const SQL_LISTA = `SELECT o.folio, o.fecha_ingreso, o.estado, o.prioridad, o.actualizado, c.nombre AS cliente,
     v.marca_modelo AS vehiculo, v.placas, v.identificacion
   FROM ordenes o JOIN vehiculos v ON v.id = o.vehiculo_id JOIN clientes c ON c.id = v.cliente_id`;
+
+const SQL_EVENTOS = `SELECT id, to_char(fecha AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS fecha_utc,
+  tipo, rol, folio, resultado FROM eventos ORDER BY id`;
 
 export function buildApi(pool) {
   const r = Router();
@@ -130,35 +238,13 @@ export function buildApi(pool) {
   r.get('/ordenes/:folio', async (req, res) => { const o = await getOrden(req.params.folio); await evento(req, 'ver_orden', o.folio); res.json(o); });
 
   r.post('/ordenes', async (req, res) => {
-    const b = req.body || {};
-    const d = { nombre: txt(b.nombre, 100), telefono: txt(b.telefono, 20), correo: txt(b.correo, 120).toLowerCase(), modelo: txt(b.modelo, 80),
-      anio: txt(String(b.anio ?? ''), 4), sinPlacas: b.sin_placas === true || b.sin_placas === 'on' || b.sin_placas === 'true',
-      placas: normPlacas(b.placas), identificacion: normIdent(b.identificacion), motivo: txt(b.motivo, 500) };
-    if (d.sinPlacas) d.placas = '';
-    const campos = {};
-    if (!d.nombre) campos.nombre = 'Escribe el nombre del cliente.';
-    if (!/^[\d\s()+-]{8,20}$/.test(d.telefono)) campos.telefono = 'Escribe un teléfono de 10 dígitos, por ejemplo 55 1234 5678.';
-    if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) campos.correo = 'El correo no tiene un formato válido.';
-    if (!d.modelo) campos.modelo = 'Escribe la marca y el modelo.';
-    if (d.anio && !(Number(d.anio) >= 1950 && Number(d.anio) <= new Date().getFullYear() + 1)) campos.anio = 'Escribe un año entre 1950 y el próximo año.';
-    if (!d.sinPlacas && !/^[A-Z0-9-]{5,10}$/.test(d.placas)) campos.placas = 'Escribe las placas con letras, números y guiones, por ejemplo ABC-1234, o marca que el vehículo no tiene placas.';
-    if (d.sinPlacas && !/^[A-Z0-9-]{5,30}$/.test(d.identificacion)) campos.identificacion = 'Sin placas, escribe el número de serie (NIV) o el número del permiso provisional.';
-    if (!d.sinPlacas && d.identificacion && !/^[A-Z0-9-]{5,30}$/.test(d.identificacion)) campos.identificacion = 'El número de serie o permiso solo lleva letras, números y guiones.';
-    if (!d.motivo) campos.motivo = 'Describe el problema reportado.';
+    const { d, campos } = validarDatosOrden(req.body || {});
     conCampos(campos);
-
     const out = await tx(pool, async c => {
-      // Si el vehículo ya existe (por placas o por número de serie), la orden se agrega a ese vehículo.
-      let v = d.placas ? await una(c, 'SELECT id FROM vehiculos WHERE placas = $1', [d.placas])
-        : await una(c, 'SELECT id FROM vehiculos WHERE identificacion = $1', [d.identificacion]);
-      const reutilizado = Boolean(v);
-      if (!v) {
-        const cli = await una(c, 'INSERT INTO clientes (nombre, telefono, correo) VALUES ($1, $2, $3) RETURNING id', [d.nombre, d.telefono, d.correo || null]);
-        v = await una(c, 'INSERT INTO vehiculos (cliente_id, marca_modelo, anio, placas, identificacion) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-          [cli.id, d.modelo, d.anio ? Number(d.anio) : null, d.placas || null, d.identificacion || null]);
-      }
-      const { n } = await una(c, "SELECT nextval('folio_seq')::int AS n");
-      const folio = 'OS-' + String(n).padStart(3, '0');
+      const existente = await buscarVehiculo(c, d);
+      const v = existente ?? await crearVehiculo(c, d);
+      const reutilizado = Boolean(existente);
+      const folio = await siguienteFolio(c);
       const o = await una(c, `INSERT INTO ordenes (folio, vehiculo_id, motivo, estado, codigo_consulta) VALUES ($1, $2, $3, 'Espera de autorización', $4) RETURNING id`,
         [folio, v.id, d.motivo, nuevoCodigo()]);
       await c.query(`INSERT INTO historial_estados (orden_id, estado, nota, usuario_id) VALUES ($1, 'Recibida', 'Ingreso del vehículo', $2), ($1, 'Espera de autorización', NULL, $2)`, [o.id, req.usuario.id]);
@@ -166,6 +252,44 @@ export function buildApi(pool) {
       return { folio, reutilizado };
     });
     res.status(201).json(out);
+  });
+
+  r.post('/ordenes/importar', requireRole('admin'), async (req, res) => {
+    const { ordenes, confirmar } = req.body || {};
+    if (!Array.isArray(ordenes) || ordenes.length < 1 || ordenes.length > 50) {
+      fail('El JSON debe contener un arreglo ordenes de 1 a 50 registros.');
+    }
+    if (confirmar !== true) {
+      const revisadas = await revisarOrdenesImportadas(pool, ordenes);
+      return res.json({ filas: resumenImportacion(revisadas) });
+    }
+    const resultado = await tx(pool, async c => {
+      const revisadas = await revisarOrdenesImportadas(c, ordenes);
+      if (revisadas.some(orden => orden.errores.length)) return { filas: resumenImportacion(revisadas) };
+      let importadas = 0;
+      for (const orden of revisadas) {
+        if (orden.folio) continue;
+        const { d } = orden;
+        const existente = await buscarVehiculo(c, d);
+        if (existente && !coincideCliente(existente, d)) throw new HttpError(409, 'El cliente del vehículo cambió. Revisa el archivo nuevamente.');
+        const v = existente ?? await crearVehiculo(c, d);
+        const folio = await siguienteFolio(c);
+        const o = await una(c, `INSERT INTO ordenes (folio, vehiculo_id, motivo, estado, codigo_consulta, fecha_ingreso,
+          autorizacion, total_centavos, concepto, referencia_importacion, tipo_dato)
+          VALUES ($1, $2, $3, $4, $5, CASE WHEN length($6::text) = 10
+            THEN ($6::text::date::timestamp AT TIME ZONE 'America/Mexico_City')
+            ELSE COALESCE($6::text::timestamptz, now()) END, $7, $8, $9, $10, $11) RETURNING id, fecha_ingreso`,
+          [folio, v.id, d.motivo, orden.estado, nuevoCodigo(), orden.fecha, orden.autorizacion, orden.total, orden.concepto, orden.referencia, orden.tipoDato]);
+        await c.query('INSERT INTO historial_estados (orden_id, estado, nota, usuario_id, fecha) VALUES ($1, $2, $3, $4, $5)',
+          [o.id, orden.estado, 'Importación desde JSON', req.usuario.id, o.fecha_ingreso]);
+        await evento(req, 'importar_orden', folio, orden.tipoDato, c);
+        importadas += 1;
+      }
+      return { importadas, omitidas: revisadas.length - importadas };
+    });
+    res.status(resultado.filas ? 422 : 200).json(resultado.filas
+      ? { ...resultado, error: 'Revisa los datos del archivo.', campos: { filas: resultado.filas } }
+      : resultado);
   });
 
   // Genera un código de consulta nuevo (si el cliente lo perdió o se compartió por error). El anterior deja de servir.
@@ -296,11 +420,15 @@ export function buildApi(pool) {
   r.get('/eventos/resumen', requireRole('admin'), async (_req, res) => {
     res.json(await todas(pool, 'SELECT tipo, resultado, COUNT(*)::int AS n FROM eventos GROUP BY tipo, resultado ORDER BY tipo'));
   });
+  r.get('/eventos.json', requireRole('admin'), async (_req, res) => {
+    const eventos = await todas(pool, SQL_EVENTOS);
+    res.attachment('eventos_tallertrack.json').json({ isProduction: IS_PROD, eventos });
+  });
   r.get('/eventos.csv', requireRole('admin'), async (_req, res) => {
-    const rows = await todas(pool, `SELECT id, to_char(fecha AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS fecha, tipo, rol, folio, resultado FROM eventos ORDER BY id`);
+    const rows = await todas(pool, SQL_EVENTOS);
     // Evita que Excel interprete una celda como fórmula (=, +, -, @) y escapa comillas.
     const cell = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const csv = ['id,fecha_utc,tipo,rol,folio,resultado', ...rows.map(x => [x.id, x.fecha, x.tipo, x.rol, x.folio, x.resultado].map(cell).join(','))].join('\n');
+    const csv = ['id,fecha_utc,tipo,rol,folio,resultado', ...rows.map(x => [x.id, x.fecha_utc, x.tipo, x.rol, x.folio, x.resultado].map(cell).join(','))].join('\n');
     res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="eventos_tallertrack.csv"').send('﻿' + csv);
   });
 
